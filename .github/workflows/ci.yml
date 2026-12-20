@@ -38,6 +38,84 @@ jobs:
       # All the logic lives in the script, so the same command works on a laptop.
       - run: ./scripts/ci-lint.sh
 
-  # Stage 2 (added in B10.4-B10.6): the "main" job goes here, with `needs: lint`
-  # so it starts only after lint passes. It will start the Gateway + Postgres with
-  # docker compose, run Playwright and checks/, and upload artifacts.
+  # Stage 2: the main job (Jenkins: a stage on its own agent). Starts the lab on the runner
+  # (Gateway + Postgres via docker compose, same as locally) and runs both test stages against it.
+  main:
+    needs: lint                 # start only after lint passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 45         # the Gateway image is ~5.2 GB, first pull is slow
+    steps:
+      # TODO: consider pinning to full commit SHAs (public repo with real secrets)
+      - uses: actions/checkout@v7
+
+      # Secrets are given per step (least privilege), not job-wide: checkout, setup-python and pytest never see them.
+      # No YAML anchors (not reliably supported by GitHub), so the guard and Lab up repeat the same block.
+      # Guard: secrets cannot be used in `if:`, so the script checks them and sets steps.guard.outputs.ready.
+      # Missing value -> notice "SKIPPED (not passed)", job stays green, every step below is skipped.
+      - id: guard
+        run: >-
+          ./scripts/ci-guard.sh AKEYLESS_ACCESS_ID AKEYLESS_ACCESS_KEY AKEYLESS_BUILDER_ACCESS_ID
+          AKEYLESS_BUILDER_ACCESS_KEY POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER GATEWAY_TAG AKEYLESS_ITEM_NAME
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          GATEWAY_TAG: ${{ vars.GATEWAY_TAG }}          # pinned image tag, required
+          AKEYLESS_ITEM_NAME: ${{ vars.AKEYLESS_ITEM_NAME }}
+
+      - if: steps.guard.outputs.ready == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Writes .env from this step's env, starts gateway + postgres, seeds the table, waits until ready.
+      - name: Lab up
+        id: up
+        if: steps.guard.outputs.ready == 'true'
+        run: ./scripts/ci-lab-up.sh
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          GATEWAY_TAG: ${{ vars.GATEWAY_TAG }}          # pinned image tag, required
+          AKEYLESS_ITEM_NAME: ${{ vars.AKEYLESS_ITEM_NAME }}
+          # Own cluster name for CI, different from the local one.
+          # TODO: verify gateway behavior when the same Access ID + cluster name re-registers each run
+          CLUSTER_NAME: ${{ vars.CLUSTER_NAME || 'ci-lab' }}
+
+      # Stage "Environment": pytest checks (creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected inside).
+      # No env here: the checks read the .env file written by Lab up (and never need the builder key from env).
+      - name: Stage Environment (pytest)
+        if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
+        run: ./scripts/ci-checks.sh
+
+      # Stage "UI": Playwright in its container on the lab network. HOST_UID/GID keep the mounted folder writable
+      # (the runner user is probably not uid 1000). !cancelled(): run even if the Environment stage failed, but not if Lab up failed.
+      - name: Stage UI (Playwright container)
+        if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
+        # Only the tests' own login; compose reads the rest from ../.env. The builder key is not in this step's env.
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+        run: |
+          HOST_UID="$(id -u)"; HOST_GID="$(id -g)"
+          export HOST_UID HOST_GID
+          cd docker && docker compose --env-file ../.env --profile tests run --rm playwright
+
+      # B10.5 (later): upload failure artifacts here (if: failure(), short retention, secret scan first).
+      # B10.6 (later): build and publish the single Allure report here (if: always()).
+      # B11 step: pending user decision (fetching a Dynamic Secret from the runner would call api.akeyless.io).
+
+      # Always tear down, even if a test failed or the guard skipped (it exits 0 when there is no .env).
+      # Saves masked logs, removes containers + volumes, deletes the CI-written .env.
+      - name: Lab down
+        if: always()
+        run: ./scripts/ci-lab-down.sh
