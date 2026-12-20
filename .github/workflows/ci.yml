@@ -110,7 +110,42 @@ jobs:
           export HOST_UID HOST_GID
           cd docker && docker compose --env-file ../.env --profile tests run --rm playwright
 
-      # B10.5 (later): upload failure artifacts here (if: failure(), short retention, secret scan first).
+      # Artifacts (Jenkins: archiveArtifacts). All kept 7 days. The repo is PUBLIC: artifacts may be downloadable by
+      # anyone who can see the repo (TODO: verify). The login setup fields are masked in screenshots (B7); report/traces/logs only on failure.
+      # Screenshots: one per test, always. Step shots (evidence.ts) live only in the report data folder, so that
+      # folder's PNGs are uploaded too; the full HTML report itself stays failure-only. !cancelled() = upload on pass and fail, not on a cancelled run.
+      # if-no-files-found: warn = a missing folder (e.g. Lab up failed, no UI run) is only a warning, not a red job.
+      - name: Upload screenshots
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        uses: actions/upload-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
+        with:
+          name: ui-screenshots
+          path: |
+            playwright-ts/test-results/**/*.png
+            playwright-ts/playwright-report/data/*.png
+          retention-days: 7
+          if-no-files-found: warn
+
+      # Playwright HTML report (includes the step screenshots) only when something failed.
+      - name: Upload Playwright report (failure)
+        if: steps.guard.outputs.ready == 'true' && failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-ts/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore   # the failure may have happened before any test ran
+
+      # Traces can contain typed values: failure only (trace is 'retain-on-failure', so passing tests leave none).
+      - name: Upload traces (failure)
+        if: steps.guard.outputs.ready == 'true' && failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: playwright-ts/test-results/**/trace.zip
+          retention-days: 7
+          if-no-files-found: ignore
+
       # B10.6 (later): build and publish the single Allure report here (if: always()).
       # B11 step: pending user decision (fetching a Dynamic Secret from the runner would call api.akeyless.io).
 
@@ -119,3 +154,14 @@ jobs:
       - name: Lab down
         if: always()
         run: ./scripts/ci-lab-down.sh
+
+      # Masked lab logs are written by Lab down (and by Lab up on its failure), so this step comes AFTER Lab down.
+      # failure() is still true here because an earlier step failed (a failing Lab down would also count).
+      - name: Upload lab logs (failure)
+        if: steps.guard.outputs.ready == 'true' && failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab-logs
+          path: lab-logs/
+          retention-days: 7
+          if-no-files-found: ignore
