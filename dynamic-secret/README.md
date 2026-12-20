@@ -17,3 +17,7 @@ Run:
 
 Without a parameter the item name is taken from `AKEYLESS_ITEM_NAME`.
 `AKEYLESS_API_URL` empty = public `https://api.akeyless.io`; set it to use a local gateway.
+
+## Current status (2026-12-20)
+
+Done (2026-12-20): the builder created the Dynamic Secret `lab-postgres-dynamic` (user-ttl 2m). `fetch_secret.py --type dynamic` with the reader key printed the key names `id, password, ttl_in_minutes, user` and a password length of 16 (values never printed). The temporary user read `lab_items` (3 rows), could not INSERT, and was gone after the TTL. Earlier errors (401, then 403) came from the Gateway identity being the reader; see `docs/lab-journal.md` (B5a final) and `docs/evidence/dynamic-secret-run.md`.

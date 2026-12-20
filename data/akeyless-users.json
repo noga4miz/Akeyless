@@ -1,0 +1,77 @@
+{
+  "_comment": "Test users for the Akeyless lab. A 'user' here is an API Key auth method plus its Access Role (not a human login). Only env variable NAMES are stored; real values live only in the git-ignored .env. Markers: verified = seen in a real run; expected = inferred, not run; TODO: verify = unknown. Read by playwright-ts (TS) and checks/ + dynamic-secret/ (Python).",
+  "pathScope": "/Candidate GitHub Access/login/noga4miz/*",
+  "users": {
+    "restricted": {
+      "type": "read-only",
+      "status": "exists",
+      "authMethodType": "API Key",
+      "authMethodName": "lab-reader",
+      "authMethodNameNote": "previously named Cli (B2/B3 history); renamed by the user in the console, same Access ID",
+      "accessRoleName": "TODO: verify (role name not visible with this key: get-role and list-roles return empty)",
+      "env": { "accessId": "AKEYLESS_ACCESS_ID", "accessKey": "AKEYLESS_ACCESS_KEY" },
+      "purpose": "Task 2 API Key. Must stay Read+List only.",
+      "rules": [
+        { "ruleType": "item-rule", "path": "/Candidate GitHub Access/login/noga4miz/*", "capabilities": ["read", "list"], "state": "verified (describe-permissions on MySecret = read, list; scope of the rule, MySecret only or whole folder: TODO: verify)" }
+      ]
+    },
+    "builder": {
+      "type": "builder",
+      "status": "exists",
+      "authMethodType": "API Key",
+      "authMethodName": "lab-builder",
+      "authMethodNameState": "verified (auth ok with the key, CLI 1.158.0, 2026-12-20)",
+      "accessRoleName": "lab-builder-role",
+      "accessRoleNameState": "confirmed choice; permissions verified through the key, the role itself is not viewable with these keys",
+      "env": { "accessId": "AKEYLESS_BUILDER_ACCESS_ID", "accessKey": "AKEYLESS_BUILDER_ACCESS_KEY" },
+      "purpose": "Create the Postgres DB Target and the Dynamic Secret; let the UI test create/delete a static secret (B8); enable negative permission tests.",
+      "rules": [
+        { "ruleType": "item-rule", "path": "/Candidate GitHub Access/login/noga4miz/*", "capabilities": ["list", "read", "create", "update", "delete"], "state": "verified (list-items and describe-permissions show read, list, update, delete, create; also applies to the existing MySecret; exact rule path TODO: verify)" },
+        { "ruleType": "target-rule", "path": "/Candidate GitHub Access/login/noga4miz/*", "capabilities": ["list", "read", "create", "update", "delete"], "state": "target create verified (2026-12-20); rule path and other capabilities TODO: verify" }
+      ],
+      "gatewayPermission": "The Gateway itself now runs with the builder key (compose maps AKEYLESS_BUILDER_ACCESS_ID/KEY to GATEWAY_ACCESS_ID/KEY), so the Gateway identity is the builder. Earlier an allowed-access entry lab-builder-allowed (defaults,general,dynamic_secret) existed; it now returns 404 and is no longer needed.",
+      "extraRoleNeeded": "none (verified 2026-12-20: Dynamic Secret create succeeded with the builder token once the Gateway identity was the builder). The earlier 403 named the reader id: the Gateway identity was the reader. No role was changed; the reader stays Read+List."
+    }
+  },
+  "operations": ["create secret", "read MySecret", "list", "delete secret", "create target", "create dynamic secret", "fetch dynamic secret"],
+  "permissionMatrix": {
+    "restricted": {
+      "create secret": { "result": "deny", "state": "verified (CLI 1.158.0, 2026-12-20), 401 UnauthorizedAccess" },
+      "read MySecret": { "result": "allow", "state": "verified (fetch_secret.py worked)" },
+      "list": { "result": "allow", "state": "verified" },
+      "delete secret": { "result": "deny", "state": "verified (CLI 1.158.0, 2026-12-20), 401 UnauthorizedAccess on a non-existing name" },
+      "create target": { "result": "deny", "state": "verified (401 on akeyless target create db)" },
+      "create dynamic secret": { "result": "deny", "state": "expected" },
+      "fetch dynamic secret": { "result": "allow", "state": "verified (2026-12-20, fetch_secret.py --type dynamic with the reader key: keys id, password, ttl_in_minutes, user)" }
+    },
+    "builder": {
+      "create secret": { "result": "allow", "state": "verified (CLI 1.158.0, 2026-12-20)" },
+      "read MySecret": { "result": "allow", "state": "verified (CLI 1.158.0, 2026-12-20)" },
+      "list": { "result": "allow", "state": "verified (CLI 1.158.0, 2026-12-20)" },
+      "delete secret": { "result": "allow", "state": "verified (CLI 1.158.0, 2026-12-20), incl. update and delete of the existing MySecret" },
+      "create target": { "result": "allow", "state": "verified (CLI 1.158.0, 2026-12-20, target create db --db-type postgres)" },
+      "create dynamic secret": { "result": "allow", "state": "verified (2026-12-20, Gateway identity = builder). Earlier 401 NotAllowedForThisGateway and 403 came from the Gateway identity being the reader." },
+      "fetch dynamic secret": { "result": "not tested", "state": "builder not tested; the reader fetch is in the restricted block" }
+    }
+  },
+  "unknowns": [
+    "TODO: verify the scope of the reader rule (MySecret only or whole folder)",
+    "TODO: verify the auth method to role link after the rename (list-roles, get-role, describe-role-am-assoc are empty with these keys)",
+        "TODO: verify console screens for creating an Access Role (docs show CLI only)",
+    "TODO: verify labels of the association button on the auth method page",
+    "TODO: verify whether a candidate account may create auth methods and roles at all (just try)",
+        "TODO: add up-to-date screenshots of the API keys we created (lab-reader and lab-builder auth methods, their roles and rules, Associated with Roles tab), Access IDs and keys hidden"
+  ],
+  "source": [
+    "https://docs.akeyless.io/docs/api-key",
+    "https://docs.akeyless.io/docs/rbac",
+    "https://docs.akeyless.io/docs/access-roles",
+    "https://docs.akeyless.io/docs/cli-reference-access-roles",
+    "https://docs.akeyless.io/docs/sub-admins",
+    "https://docs.akeyless.io/docs/database-targets",
+    "https://docs.akeyless.io/docs/create-dynamic-secret-to-sql-db",
+    "https://docs.akeyless.io/docs/gateway-access-permissions-reference",
+    "https://docs.akeyless.io/docs/gateway-access-permissions",
+    "https://docs.akeyless.io/docs/cli-reference-gateway"
+  ]
+}

@@ -1,6 +1,6 @@
 # Lab journal
 
-(No `playwright-ts/` folder exists yet, so the journal lives in `docs/`. Move it to `playwright-ts/docs/` if that layout is created.)
+Numbering: the sections use our own task IDs (B0-B14). They map to the assignment tasks like this: task 1 = B1, task 2 = B2-B3, task 3 = B4 (git branch `akeyless/B3-gateway-docker`, named after the assignment number), task 4 = B5-B6 (+ B5a), task 5 = B7-B9, CI = B10-B11, extra tests = B13. Each task is its own git branch `akeyless/<ID>-<what-it-does>`; commits only after the user approves. The journal lives in `docs/` of this repo.
 
 ## 2026-12-20 - Task 3: Akeyless Gateway in Docker (branch `akeyless/B3-gateway-docker`)
 
@@ -134,7 +134,7 @@
 
 - **B0 - login and clock start:** done on 2026-12-20 (exact hour not recorded, not critical). Access ID/Key stored only in the git-ignored `.env`. TODO: verify `GITHUB_USERNAME` is saved and the Access Role was viewed.
 - **B1 - console tour:** marked done by the user (screens captured). The deck has no tour slide yet. Needed screens: Auth Methods list, an Access Role with its Rules and associated auth methods, Items > New showing the secret types.
-- **B2 - static secret:** `MySecret` under `/Candidate GitHub Access/login/noga4miz`, API Key auth method `Cli`, Access Role with an Items rule (Read + List). Hurdle: 401 on the first fetch, caused by a role rule of type Auth Methods instead of Items; fixed with an Items rule and the full secret path.
+- **B2 - static secret:** `MySecret` under `/Candidate GitHub Access/login/noga4miz`, API Key auth method `Cli` (now named `lab-reader`; was `Cli`), Access Role with an Items rule (Read + List). Hurdle: 401 on the first fetch, caused by a role rule of type Auth Methods instead of Items; fixed with an Items rule and the full secret path.
 - **B3 - CLI:** installed from the Akeyless site, profile configured with the API Key, `akeyless get-secret-value --name "<full path>/MySecret"` works. `akeyless -h` and `get-secret-value -h` outputs were captured as evidence.
 
 **Hurdle (2026-12-20): 401 when creating the Target from the CLI**
@@ -157,3 +157,215 @@ CLI help screens (full text) are saved in `docs/evidence/cli-help.md` for the pr
 - Covers: `.env` ignored by git, no secret value in files to commit, compose config valid, both containers running, Gateway console answers, Gateway resolves `postgres`, DB healthy, only the admin DB user exists, right DB password accepted and wrong one refused, CLI lists items, SDK script fetches the static secret without printing it.
 - Lesson: pytest prints parameter values in test names; use `ids=` so a password never shows in the output.
 - The `pr-reviewer` agent now runs these checks and reports PASSED / FAILED / SKIPPED separately.
+
+**Board (2026-12-20):** B5 and B6 closed (DB in compose, SDK script, `checks/`, PR #2). New open mandatory task **B5a**: create the Target and the Dynamic Secret in the console as the GitHub user, then one successful `fetch_secret.py <name> --type dynamic` and `checks/`.
+
+## 2026-12-20 - B7: UI login test in a container (branch `akeyless/B7-ui-login-container`)
+
+**What was done**
+- New Playwright project in `playwright-ts/`: one setup project that logs in to the Gateway console with the Access Key and one smoke test.
+- `@playwright/test` is pinned to `1.66.1` (exact, no `^`) because the Docker image tag must match the library. The image `mcr.microsoft.com/playwright:v1.66.1-noble` was verified to exist with `docker manifest inspect`.
+
+**Login page (inspected read-only with an aria snapshot, Gateway 5.9.0)**
+- Tabs: Email / SAML / OIDC / Access Key / Certificate / Universal ID / Alias.
+- The Access Key tab shows textboxes "Access ID" and "Access Key" and a button "Sign in".
+- After login the URL is `/console/home` and the side nav has a link "Items".
+- The page footer mentions reCAPTCHA; it did not block the API-key login.
+
+**Design decisions**
+- Locators by role and name, taken from the real page, all in `locators/locators.json`.
+- A setup project with `dependencies` instead of a manual `npm run login` step.
+- Explicit assertions (`toHaveURL` /console/home, "Items" link visible, "Sign in" hidden); no sleeps.
+
+**Container**
+- Compose service `playwright` under the profile `tests`, user `1000:1000` (no root-owned files; verified).
+- `ipc: host` (verified at https://playwright.dev/docs/docker: "Using --ipc=host is recommended when using Chromium"); `init: true` added (same page recommends --init).
+- Only `AKEYLESS_ACCESS_ID` and `AKEYLESS_ACCESS_KEY` are passed in.
+- `BASE_URL=http://gateway:8000`, because `127.0.0.1` inside a container is the container itself.
+- The service runs `npm ci` and then `npx playwright test`; the browsers come from the image.
+- Run (from `docker/`): `docker compose --env-file ../.env --profile tests run --rm playwright`
+
+**Results**
+- Host, headless: 2 passed (setup 3.0s, smoke 1.3s).
+- Container: 2 passed (3.1s, 1.4s).
+- Secret scan: the access key was not found in `playwright-report/` or `test-results/`.
+- `auth/state.json` is git-ignored (checked with `git check-ignore`).
+
+**Hurdle:** a `state.json` saved in the container redirected to the login page on the host, because the saved session is bound to the origin (`gateway:8000` vs `127.0.0.1:8000`). Solution: every run logs in again; the state file is not shared between host and container.
+
+**Decision**
+- UI tests run on the Gateway console (API-key login, CI-ready). The assignment text says "SaaS console"; `BASE_URL` is a parameter, so it can be changed. TODO: verify whether console.akeyless.io accepts API-key login.
+- CI plan (B10): start the Gateway inside the GitHub Actions job (with secrets) and run the same compose service.
+- Evidence: clean container run (old report deleted first) -> 2 passed, exit code 0; HTML report screenshot: `docs/evidence/b7-playwright-report.png`. Report folder `playwright-ts/playwright-report/` is git-ignored; open it with `npm run report`.
+
+## B8-basic: screenshots as test evidence (2026-12-20)
+
+Branch: `akeyless/B7-ui-login-container`
+
+- `playwright-ts/playwright.config.ts`: global `use` now has `screenshot: 'on'` and `video: 'off'` (implements the "Test evidence" rule in `CLAUDE.md`).
+- Why screenshots and not video: the user chose whichever takes less space. Each screenshot is about 81K.
+- The "setup" project (`auth/login.setup.ts`) keeps trace, screenshot and video `'off'`, because it types the Access Key and a recording could capture it.
+- Run: container (`docker compose --env-file ../.env --profile tests run --rm playwright`, from `docker/`): 2 passed, exit 0; `tsc` ok.
+- Output: `test-results/<test-folder>/test-finished-1.png` and copies inside `playwright-report/data/*.png`. No automatic screenshot for the setup test.
+- Setup evidence (branch `akeyless/B7-ui-login-container`): instead of automatic recording, `auth/login.setup.ts` takes 4 per-step pictures with `evidence()` from `utils/evidence.ts`: `docs/evidence/b7-step1-login-page.png`, `b7-step2-access-key-tab.png`, `b7-step3-fields-masked.png`, `b7-step4-home.png`. The Access ID and Access Key fields are masked in them. Automatic trace, screenshot and video stay off in the setup project.
+- Sizes: `playwright-report` 604K, `test-results` 96K. Secret scan: the access key was not found in either folder.
+- `docs/evidence/b7-playwright-report.png` was left unchanged.
+
+## B8-evidence: step screenshots and test catalog (2026-12-20)
+
+Branch: `akeyless/B7-ui-login-container`
+
+- New helper `playwright-ts/utils/evidence.ts`: `evidence(page, testInfo, name, mask[])` takes a named screenshot with a mask and attaches it to the HTML report.
+- `pages/LoginPage.ts`: `loginWithAccessKey` was split into `selectAccessKeyTab`, `fillCredentials`, `signIn`, so each step can have a screenshot. `secretFields()` returns the Access ID and Access Key textboxes.
+- Setup test: 4 step screenshots (login page, Access Key tab, fields filled, home page after Sign in). Smoke test: 2 step screenshots plus the automatic end-of-test one.
+- **Decision (masking):** both credential fields are masked in every login screenshot, whatever the input type. Trace stays OFF in the setup project (a trace would record the typed key). Video stays off: the user prefers the smallest evidence, screenshots.
+- **Hurdle:** the first screenshot was blank, because the console is a single-page app and the page was captured before it rendered. Solution: `open()` now waits for the Access Key tab.
+- Result: container, 2 passed, exit 0; `tsc --noEmit` ok on the host; secret scan of `playwright-report/` and `test-results/` clean.
+- **Hurdle (2026-12-20, task B8-evidence, branch `akeyless/B7-ui-login-container`):** blank screenshot on an SPA right after goto -> wait for a visible element (nav Items link) before the screenshot. In the smoke test "saved session opens the console home page", step 1 took its picture right after `page.goto('/console/home')`, so it showed a blank grey page. Fix: `await expect(loc(page, 'nav.items')).toBeVisible();` before the screenshot (no sleeps). Same cause as the first login picture, already fixed in `LoginPage.open()`.
+- Verified (fresh container run, `docker compose --env-file ../.env --profile tests run --rm playwright`): 2 passed (setup + smoke), exit 0; `tsc` clean. Both smoke pictures show the drawn Home page (sidebar Items, Gateways, Products Overview). Setup test: 4 pictures, both credential fields masked (solid magenta) in steps 2 and 3; secret grep clean.
+- The test list with assertions and steps is in `docs/test-catalog.md`.
+
+## B7/B8: review fixes (2026-12-20)
+
+Branch: `akeyless/B7-ui-login-container`
+
+- `STATE_FILE` now lives in `playwright-ts/auth/paths.ts` (single source, imported by `playwright.config.ts` and `auth/login.setup.ts`).
+- A missing or empty `AKEYLESS_ACCESS_ID` or `AKEYLESS_ACCESS_KEY` now fails the setup with "AKEYLESS_ACCESS_ID is missing or empty (set it in .env or CI secrets)" (verified, exit 1).
+- `docker/docker-compose.yml`, service `playwright`: the two vars use `${VAR:-}`, so compose does not need them at parse time (the setup test reports the problem instead). `ipc: host` kept and `init: true` added (see above).
+- Image tag `v1.66.1-noble` equals `@playwright/test` 1.66.1 in `package.json` (the docs page examples show v1.66.0; matching the npm version is what matters).
+- Open note for B10: a plain `docker compose up -d` still needs `GATEWAY_ACCESS_ID`, `GATEWAY_ACCESS_KEY`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (their `:?` guards stay); CI must set them.
+- Container run after the fixes: 2 passed, exit 0.
+- New pytest check `test_playwright_container_matches_package_version` in `checks/test_lab.py`: the image tag equals the `@playwright/test` version, the `playwright` service is in profile `tests`, and the login files exist. Lab checks now: 15 passed, 1 skipped (the Dynamic Secret check, not ready yet).
+- Open decision (user): a missing Access ID/Key now fails the setup instead of skipping it.
+
+## B5a: test users file (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret` (created from `akeyless/B7-ui-login-container`, B7 not merged to main yet)
+
+- Added `data/akeyless-users.json`: two users, `restricted` (exists, read+list) and `builder` (to-create, proposed names `lab-builder` / `lab-builder-role`), their rules and a permission matrix with verified/expected marks. Env names only, no values.
+- `.env.example` got `AKEYLESS_BUILDER_ACCESS_ID` and `AKEYLESS_BUILDER_ACCESS_KEY` (fake values).
+- Status: file ready, user creation pending in the console (the user's step). Nothing was run against Akeyless; only the JSON syntax check ran on the host.
+- Open TODO: verify items are listed in the file under `unknowns` (role console screens, association button labels, whether a candidate may create auth methods/roles, Gateway permission for the builder access id).
+
+## B5a-rename: auth method `Cli` renamed to `lab-reader` (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret`
+
+- The user renamed the API Key auth method `Cli` to `lab-reader` in the console. Reason: the key now serves the CLI, the Python script, the Gateway login and the UI test, not only the CLI.
+- Effect: login is by Access ID, which did not change, so `.env`, the Gateway, the script and the tests are unaffected.
+- Whether the Access Role association survived the rename: TODO: verify (until the user confirms).
+- The second key keeps the names `lab-builder` (auth method) and `lab-builder-role` (role); these are now confirmed choices, not proposals.
+- Docs updated: `data/akeyless-users.json` (restricted.authMethodName, note, builder states), `README.md` (Test users). Older B2/B3 entries stay as written, with a "now named lab-reader" note.
+
+## B5a-verify: CLI check of both API keys (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret`
+
+- Tool: Akeyless CLI 1.158.0 against the real system, keys from `.env` (never printed; secret values checked by length only). Evidence: `docs/evidence/api-keys-cli-check.md` (table) and `docs/evidence/api-keys-cli-check.raw.txt` (redacted raw output).
+- Results: auth ok for `lab-reader` and `lab-builder` (role `lab-builder-role`). Read `MySecret` and list-items ok for both. Reader `client_permissions` = read, list; builder = read, list, update, delete, create.
+- Reader create static secret: 401 `UnauthorizedAccess ... unauthorized access for access id ****`. Reader delete (non-existing name, nothing deleted): 401 `UnauthorizedAccess`.
+- Builder cycle ok: create `PlaywrightPermCheck_<timestamp>`, read (length 12), update-secret-val (length 13), delete, then read gives 404 NotFound (gone).
+- `target list`: both exit 0 with `targets` = null (no targets exist). Builder `next_page` is `e30=`, unexplained. `target create db` as reader was 401 earlier; as builder NOT tested yet.
+- describe-permissions on `MySecret`: reader read, list; builder read, list, update, delete, create.
+- Surprise: builder can also update and delete the existing `MySecret`, so its rule covers existing items in the folder. Whether the reader rule is `MySecret` only or the whole folder is still unproven.
+- **Hurdle:** list-roles, auth-method list, get-role and describe-role-am-assoc return exit 0 but empty (null) for both keys. The role rules and the link of the renamed auth method could not be viewed (likely missing management permission, unverified). Only the console or an admin key shows them.
+- **Hurdle:** the first attempt was blocked by the safety classifier because the script also tried to create a temporary Target. Solution: rerun without it (the builder target create stays untested).
+- Docs updated: `data/akeyless-users.json` (matrix entries really run are now "verified"; TODO: verify kept for role rule scope, auth-method link, builder target create), Hebrew page `create-builder-key-2026-12-20.html`.
+
+## B5a-run: Target created, Dynamic Secret failed (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret`. Source: `docs/evidence/dynamic-secret-run.md` (the only record; nothing else was re-run for this entry).
+
+> Superseded by the "B5a final: Dynamic Secret works" entry below.
+
+- Run on the host with the Akeyless CLI as the builder key (values never printed). Postgres and the Gateway are containers on `akeyless-lab-net`.
+- Step 1: Target `/Candidate GitHub Access/login/noga4miz/lab-postgres-target` (db-type postgres, host `postgres`, port 5432): created ("successfully created").
+- Step 2: Dynamic Secret `/Candidate GitHub Access/login/noga4miz/lab-postgres-dynamic` (gateway-url `http://127.0.0.1:8000`, user-ttl 2m): FAILED, exit code 1: `NotAllowedForThisGateway ... AccessId **** isn't authorized to perform actions on this route` (HTTP 401).
+- Cause: a guess, NOT verified: the Gateway only accepts access ids on its allowed/admin list, and the builder access id is not on it. Candidate fix to test (TODO: verify): add the access id to the Gateway allowed list, or create the Dynamic Secret in the console as the GitHub user.
+- Not run: step 3 (fetch as reader) and step 4 (DB proof). Left in the account: the Target only.
+- Effect on the board: B5a stays open, B6's dynamic path stays not run, the pytest check for the Dynamic Secret stays SKIPPED.
+
+## Documentation review against the assignment PDF (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret` (documents only, nothing run against Akeyless).
+
+- Compared the PDF requirements with the repo. Results are in the root `README.md`, section "Status against the assignment".
+- Done and documented: tasks 1 to 3, the Postgres + script part of task 4, the Playwright login test (task 5, B7) with step pictures, auth handling and its limits.
+- Not done (described as not done): static-secret creation test with assertion, CLI second check and cleanup (B8); headed/trace-on-failure/parameters (B9); CI (B10, B11); regression extension (B13); a successful Dynamic Secret and its fetch (B5a).
+- Gaps found in the docs and fixed: the root `README.md` described only `docker/` and carried a stale "not yet run" line; it now lists every folder, how to run each part, auth and limits, and an evidence index. `docs/test-catalog.md` got a "Tests to add" section.
+- Open decision for the user: the assignment says "SaaS console", the tests run on the Gateway console (journal B7, README).
+- Presentation `docs/Akeyless-Assignment.pptx` (read as text): slides 3, 10, 11, 12 are placeholders marked MISSING SLIDE; slide 2 still says task 4 and 5 in progress; there is no slide yet for the second check and redaction, the regression extension, CI, or failure diagnosis with a trace. It was not edited (no pptx library on the host).
+
+## B5a-gateway: allowed-access entry added, error persists (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret`. Status: B5, B5a and B6 are NOT done (blocked). *Superseded by the "B5a final: Dynamic Secret works" entry below.* Sources: `docs/evidence/dynamic-secret-run.md`, `docs/evidence/gateway-allowed-access-help.md`.
+
+- Verified state: Target `/Candidate GitHub Access/login/noga4miz/lab-postgres-target` was created with the builder key (`akeyless target create db --db-type postgres`). Dynamic Secret `/Candidate GitHub Access/login/noga4miz/lab-postgres-dynamic` was NOT created. Exact error, seen twice: HTTP 401 `NotAllowedForThisGateway` "Invalid client credentials - AccessId **** isn't authorized to perform actions on this route". The error names no permission.
+- Two permission layers apply: the account RBAC role (`lab-builder-role`) and the Gateway's own allowed-access list (docs: both must allow). The error text above is not on any docs.akeyless.io page (TODO: verify - not found in docs.akeyless.io), so that it points to the second layer is a reading, not a proven fact.
+- Change made (with explicit user approval), using the READER token against the local Gateway `http://127.0.0.1:8000`:
+
+      akeyless gateway-create-allowed-access --name lab-builder-allowed --access-id <lab-builder access id> --permissions dynamic_secret --gateway-url http://127.0.0.1:8000
+
+  Response (redacted): `is_valid` true, entry id 4258647, cluster 96637. Before: Dynamic Secret create gave the 401 above. After: the same 401 persisted, so `dynamic_secret` alone was not enough.
+- Related commands (from https://docs.akeyless.io/docs/cli-reference-gateway): `gateway-get-allowed-access --name <name>` shows one entry (there is no list command; the reader got 404 for unknown names); undo: `akeyless gateway-delete-allowed-access --name lab-builder-allowed --gateway-url http://127.0.0.1:8000` (run with the reader token). Local `--help` text: `docs/evidence/gateway-allowed-access-help.md`.
+- Permission names: CLI 1.158.0 `--help` lists defaults, classic_keys, automatic_migration, ldap_auth, kerberos_auth, dynamic_secret, k8s_auth, log_forwarding, zero_knowledge_encryption, rotated_secret, caching, event_forwarding, admin, kmip, general, sra_config, hsm, acme, scep, sdr, rotate_secret_value. There is no `targets` in this list, but the website permission reference (https://docs.akeyless.io/docs/gateway-access-permissions-reference, 21 keys, general/defaults pairing) lists `targets`. Using `targets` was not tested. Page https://docs.akeyless.io/docs/gateway-access-permissions describes `allowedAccessPermissions`.
+- Next candidates (need a user decision, nothing run yet): add `general` (+ `defaults`, they are a pair) and maybe `targets`; or use the reader key for the Dynamic Secret.
+- **Hurdle:** UI alternative (Manage Gateway in the Gateway console) was not available to our keys: the builder does not see the Gateway on the Gateways page; the reader sees it Healthy but Manage Gateway is disabled.
+- **Hurdle:** the builder key cannot add itself to the allowed list, so the reader token ran the command.
+- Not run: reader fetch of the dynamic secret, DB proof, `checks/test_lab.py`. Known mismatch for later: its dynamic check uses item name `pg-dynamic-ro`, the real path is `lab-postgres-dynamic`.
+- Docs updated: root `README.md` (new section, status row, evidence index), `data/akeyless-users.json` (builder gatewayPermission, matrix), `dynamic-secret/README.md` (current status). Deck slides 11-12 untouched (no verified result yet).
+
+## B5a-gateway-2: permissions widened, new 403 on the Target (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret`. Status: B5, B5a and B6 are still OPEN. Source: `docs/evidence/dynamic-secret-run.md` (third-run section).
+
+- Change made (with explicit user approval), reader token, local Gateway `http://127.0.0.1:8000`: `akeyless gateway-update-allowed-access --name lab-builder-allowed --access-id <lab-builder access id> --permissions defaults,general,dynamic_secret --gateway-url http://127.0.0.1:8000`. Check with `gateway-get-allowed-access`: `is_valid` true. `admin` was not used; `targets` was not tried.
+- Result 1: the `401 NotAllowedForThisGateway` is gone. So `dynamic_secret` alone was not enough; the `general` + `defaults` pair was needed too.
+- Result 2, new error (exit code 1): `403 Forbidden ... missing read permissions on target "/Candidate GitHub Access/login/noga4miz/lab-postgres-target" for access id <builder>`.
+- **Lesson, two permission layers:** (1) the Gateway allowed-access list decides which access ids may use the Gateway routes (401 `NotAllowedForThisGateway`). (2) The account role (RBAC) decides what the id may do with items and Targets (403 "missing read permissions on target"). Passing layer 1 only moves the failure to layer 2.
+- Cause of the 403 (from the message): the role of `lab-builder` has no read on the Target. Nothing was widened by us. Needed from the user in the console: add read on `/Candidate GitHub Access/login/noga4miz/*` (Targets) to the `lab-builder` role.
+- Not run: Dynamic Secret create, reader fetch, DB proof, expiry. Account now: Target `lab-postgres-target` and allowed-access `lab-builder-allowed`; no Dynamic Secret. Undo: `akeyless gateway-delete-allowed-access --name lab-builder-allowed --gateway-url http://127.0.0.1:8000` (reader token).
+- `checks/test_lab.py`: the dynamic item name changed from `pg-dynamic-ro` to `lab-postgres-dynamic`; the dynamic check still skips until the object exists. pytest: 15 passed, 1 skipped.
+- Deck: new slide 8 (amber TODO: up-to-date screenshots of the API keys) and slide 14 (CLI commands used, flags only, verified or not verified). Slides 11-13 stay placeholders.
+- Hebrew page: `cli-commands-he.html` (outside this repo).
+
+### B5a-gateway-2 diagnosis: builder Target permission (read-only, 2026-12-20 ~19:45)
+
+Read-only commands with the builder token (flags only, ids/tokens redacted): `auth --json`, `describe-permissions -t target|item -p <path>`, `target get -n`, `target get-details -n`, `target list`, `list-roles`, `get-role -n`. Nothing created, changed or retried.
+
+- Fact: `describe-permissions -t target` on `/Candidate GitHub Access/login/noga4miz/lab-postgres-target` = read, list, update, delete, create (same without the leading slash). The same five capabilities come back for `-t item` on that path and on `.../noga4miz/MySecret`.
+- Fact: `target get`, `target get-details` and `target list` all succeed (exit 0) for the builder and show `client_permissions` read, list, update, delete, create. So the builder CAN read the Target now.
+- Fact: the folder `/Candidate GitHub Access/login/noga4miz` itself (no trailing slash) gives `deny`; with a trailing slash it gives all five. This matches a recursive `.../noga4miz/*` rule (children yes, the folder object itself no). `MySecret` as a bare name gives `deny` (only the full path matches).
+- Fact: `list-roles` is empty and `get-role` gives 401 for the builder (no role-management right), so the rule cannot be read through the CLI.
+- Conclusion (fact): the rule is saved as intended (path, recursive, Read/List/Create/Update/Delete). It is not the cause of the 403 in terms of what the builder holds in the API.
+- Guess (not verified): the 403 text names the builder id, but the check may run on another path form or at another moment (for example a role change that had not propagated when the create ran, or the gateway sending the Target name in a form that does not match the rule). Only a new create attempt would show whether it still fails; it was NOT run (out of scope).
+- Next: in the console open Audit log and search the session id of the 403 (shown in the error link) to see the exact path and rule evaluated; role `lab-builder-role` > rules > Targets rule: confirm path is exactly `/Candidate GitHub Access/login/noga4miz/*`, "recursive" on, Read ticked, and that there is no second Targets rule or a Deny rule; then, with user approval, retry the create once.
+- Note: `target get-details` prints the Target's DB connection values (fake lab values). Not copied here; do not log its output.
+
+### B5a-gateway-2 retry: 403 persists (2026-12-20 ~19:43 IST)
+
+- Done: the Dynamic Secret create was retried with the builder token twice, once with the exact Target name from `target list` (leading slash) and once without the leading slash.
+- Result (fact): both gave `403 Forbidden ... missing read permissions on target "/Candidate GitHub Access/login/noga4miz/lab-postgres-target" for access id "p-****"`. The error has no audit-log link and no session id. The Gateway accepts the builder (the 401 is gone).
+- Unexplained: `describe-permissions` shows read/list/update/delete/create on the Target for the builder. TODO: verify. Guesses (not verified): propagation delay, or a different scope/path form evaluated server-side.
+- Correct flag names for the create: `--postgresql-statements` and `--postgresql-revoke-statement` (`--creation-statements` gives "undefined option").
+- Next steps for the user: in the console open the Audit log; open role `lab-builder-role` > rules > Targets rule (exact path `/Candidate GitHub Access/login/noga4miz/*`, recursive, Read ticked, no second or Deny rule). Alternative: create the Dynamic Secret in the console UI as the owner, then fetch it with the reader.
+- Still not done: reader fetch, DB proof, pytest un-skip. B5, B5a and B6 stay open.
+
+## B5a final: Dynamic Secret works (2026-12-20)
+
+Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and B6 are DONE for what passed: create, reader fetch, DB proof with expiry, checks. Not done: CI fetch (B11), console screenshots. Source: `docs/evidence/dynamic-secret-run.md` (section FINAL).
+
+- **Diagnosis (and a correction):** creating a Dynamic Secret makes the Gateway read the Target with its OWN identity. The Gateway 403 "missing read permissions on target ... for access id" named the lab-READER id, so the Gateway identity was the reader. An earlier journal note said it was the builder: that was wrong. Docs: https://docs.akeyless.io/docs/gateway-access-permissions ("both scopes must allow"; the primary Gateway identity needs its own RBAC policy incl. an Administrative rule scoped to Gateway management) and https://docs.akeyless.io/docs/targets (list on the Target lets a user create dynamic secrets). No role was changed; the reader stays Read+List.
+- **Fix (user approved "replace the Gateway identity"):** in `docker/docker-compose.yml`, `GATEWAY_ACCESS_ID/KEY` now come from `AKEYLESS_BUILDER_ACCESS_ID/KEY` in `.env` (empty default, so `docker compose config` and CI stay safe). `docker/.env.example` and `docker/README.md` were updated. Playwright B7 keeps the reader key (`AKEYLESS_ACCESS_ID/KEY`).
+- **Why:** the Gateway is a separate actor with its own login; the key it starts with decides what it may read.
+- **Results (all run today):** the Gateway container was recreated alone (postgres untouched); its log shows the builder id and not the reader id (compared in a script: True); the console answers (307). The log line "SDR: Engine not supported in tier" is an unrelated engine, harmless. B7 UI test in the container: 2 passed.
+- `gateway-get-allowed-access --name lab-builder-allowed` now returns 404 NotFound. The entry is no longer present after the identity change and is no longer needed; nothing more is claimed.
+- **Create (builder token):** `akeyless dynamic-secret create postgresql` with `--user-ttl 2m`, `--postgresql-statements`, `--postgresql-revoke-statement`: "successfully created", exit 0. `target get-details` was never used (it prints connection values).
+- **Reader fetch:** `dynamic-secret/fetch_secret.py --type dynamic`: OK, keys `id, password, ttl_in_minutes, user`, password length 16.
+- **DB proof from another container** (postgres:16 psql on `akeyless-lab-net`, temp user `tmp_Candidate_GitH_...`): `SELECT count(*)` on `public.lab_items` = 3; `INSERT` = "permission denied for table lab_items". Admin check: the role exists before the wait (1), is gone after about 200 s (0); a login with the old credentials gives "password authentication failed".
+- **Checks:** `checks/` pytest 16 passed. `test_only_the_admin_db_user_exists` now ignores `tmp_*` roles (they live only for the TTL and the dynamic fetch check creates one). It failed once (1 failed, 15 passed) because a temp user existed, then 16 passed after the fix.
+- **Hurdles:** 401 `NotAllowedForThisGateway` (needed an allowed-access entry); then 403 read permission on the Target (cause: Gateway identity = reader); a wrong first diagnosis (builder vs reader); the checks failing once on a live temp user.
+- Docs updated: this journal, `docs/evidence/dynamic-secret-run.md`, `data/akeyless-users.json`, root `README.md`, `dynamic-secret/README.md`, `checks/README.md`. Deck: slides 2, 11, 12, 13 and 14 (verified commands only). Hebrew pages: `all.html` (B5a), `akeyless-status.html`.
+- Still TODO: up-to-date screenshots of the API keys and of the Target and Dynamic Secret in the console (slide 8 placeholder); Task 4 in CI (B11).
+
+- Review note: `docs/evidence/api-keys-cli-check.raw.txt` was reviewed and contains no access IDs, tokens or secret values.

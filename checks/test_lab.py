@@ -4,6 +4,7 @@ Run:  dynamic-secret/.venv/bin/python -m pytest checks -v
 Safe by design: nothing is created in Akeyless, nothing secret is printed.
 A check that cannot run yet (for example the Dynamic Secret) is SKIPPED, never "passed".
 """
+import json
 import os
 import re
 import subprocess
@@ -28,7 +29,7 @@ def load_env():
 ENV = load_env()
 # Our workspace folder in Akeyless: taken from AKEYLESS_ITEM_NAME in .env (no personal name hard-coded).
 PATH = os.path.dirname(ENV["AKEYLESS_ITEM_NAME"])
-DYNAMIC_ITEM = f"{PATH}/pg-dynamic-ro"        # name from the B5 plan
+DYNAMIC_ITEM = f"{PATH}/lab-postgres-dynamic"  # real name created in the account
 PY = ROOT / "dynamic-secret/.venv/bin/python"  # the venv that has the SDK
 # Values that must never appear in files or output: every .env value whose NAME ends with KEY, PASSWORD or SECRET
 # (not names that merely contain "KEY", like AKEYLESS_ITEM_NAME, which is just a path).
@@ -71,6 +72,19 @@ def test_compose_file_is_valid():
     assert code == 0, out[:300]
 
 
+def test_playwright_container_matches_package_version():
+    """B7: the image tag must equal the @playwright/test version, and the service must sit in profile 'tests'."""
+    compose = (ROOT / "docker/docker-compose.yml").read_text()
+    version = json.loads((ROOT / "playwright-ts/package.json").read_text())["devDependencies"]["@playwright/test"]
+    assert f"mcr.microsoft.com/playwright:v{version}-" in compose
+    # "config --services" only lists service names (no values, no containers started)
+    code, out = run(["docker", "compose", "-f", "docker/docker-compose.yml", "--env-file", ".env",
+                     "--profile", "tests", "config", "--services"])
+    assert code == 0 and "playwright" in out.split()
+    for f in ["auth/login.setup.ts", "auth/paths.ts", "pages/LoginPage.ts", "playwright.config.ts"]:
+        assert (ROOT / "playwright-ts" / f).is_file(), f
+
+
 # ---------- Gateway ----------
 @pytest.mark.parametrize("name", ["akeyless-lab-gateway", "akeyless-lab-postgres"])
 def test_container_is_running(name):
@@ -95,8 +109,9 @@ def test_postgres_is_healthy():
 
 
 def test_only_the_admin_db_user_exists():
+    # Dynamic Secret users are named tmp_* and live only for the TTL (2m), so they are not counted.
     _, out = run(["docker", "exec", "akeyless-lab-postgres", "sh", "-c",
-                  "psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -tAc \"select rolname from pg_roles where rolname !~ '^pg_'\""])
+                  "psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -tAc \"select rolname from pg_roles where rolname !~ '^pg_' and rolname !~ '^tmp_'\""])
     assert out.split() == [ENV["POSTGRES_USER"]]
 
 

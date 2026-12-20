@@ -1,0 +1,11 @@
+{
+  "login": {
+    "accessKeyTab": { "by": "role", "role": "tab", "name": "Access Key" },
+    "accessId":     { "by": "role", "role": "textbox", "name": "Access ID" },
+    "accessKey":    { "by": "role", "role": "textbox", "name": "Access Key" },
+    "signIn":       { "by": "role", "role": "button", "name": "Sign in" }
+  },
+  "nav": {
+    "items": { "by": "role", "role": "link", "name": "Items", "exact": true }
+  }
+}
