@@ -1,0 +1,2 @@
+akeyless==5.0.47
+python-dotenv==1.2.4
