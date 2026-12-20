@@ -88,7 +88,7 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 | Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
 | Task 5: create a static secret, assert, second check (CLI), cleanup | NOT done (B8) | planned: `docs/test-catalog.md` section "Tests to add" |
 | Task 5 bonus: headed/headless, trace on failure, parameterized name/path | headed/headless scripts exist; trace on failure and parameters not done (B9) | |
-| CI (GitHub Actions) | NOT done (B10, B11) | |
+| CI (GitHub Actions) | NOT done (B10, B11) | B10 in progress: lint workflow and lab bring-up scripts written; lab bring-up scripts reviewed (B10.3 closed); planned ONE unified Allure report (one CI artifact, 7 days) showing both stages, "1. Environment" (`checks/`) and "2. UI" (Playwright); screenshots in the report, `globalLabels` in allure-playwright 3.16.0 and no-Java need TODO: verify |
 | Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
 | Presentation | draft with missing slides | `docs/Akeyless-Assignment.pptx` |
 
