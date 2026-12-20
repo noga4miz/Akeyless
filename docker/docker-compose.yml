@@ -1,0 +1,55 @@
+# Akeyless Gateway lab (task 3). Run from this folder:  docker compose --env-file ../.env up -d
+#
+# Image = a downloadable package. Container = a running copy of an image.
+# Compose = one file that describes the containers, so one command starts them.
+#
+# Source of the facts below: docs.akeyless.io (gateway-deploy-standalone-docker + advanced config).
+# Equivalent plain command from the docs:
+#   docker run -d -p 8000:8000 -p 5696:5696 --name akeyless-gateway akeyless/gateway:latest
+
+name: akeyless-lab   # prefix for everything this file creates (containers, network)
+
+services:
+  gateway:
+    # Image name is from the docs. Version tag is unknown: docs use "latest".
+    # TODO: verify against docs - a pinned version tag (set GATEWAY_TAG in .env).
+    image: akeyless/gateway:${GATEWAY_TAG:-latest}
+    container_name: akeyless-lab-gateway
+    restart: unless-stopped
+    ports:
+      # "host:container". 8000 = admin console at http://<host>:8000/console
+      - "${GATEWAY_CONSOLE_PORT:-8000}:8000"
+      - "5696:5696"      # KMIP
+      # Optional ports from the advanced config; uncomment only if needed:
+      # - "8080:8080"    # REST API v1
+      # - "8081:8081"    # REST API v2
+      # - "8200:8200"    # Vault proxy
+      # - "18888:18888"  # Web UI
+    environment:
+      # Authentication with an API Key (values come from the git-ignored repo-root .env).
+      GATEWAY_ACCESS_ID: ${GATEWAY_ACCESS_ID:?set GATEWAY_ACCESS_ID in .env}
+      GATEWAY_ACCESS_KEY: ${GATEWAY_ACCESS_KEY:?set GATEWAY_ACCESS_KEY in .env}
+      GATEWAY_ACCESS_TYPE: access_key
+      # Optional names (docs default for the cluster: defaultCluster).
+      CLUSTER_NAME: ${CLUSTER_NAME:-defaultCluster}
+      INITIAL_DISPLAY_NAME: ${INITIAL_DISPLAY_NAME:-akeyless-lab-gateway}
+      # Alternative (docs: NOT for production, does not work with MFA):
+      #   ADMIN_ACCESS_ID / ADMIN_PASSWORD (email + password login)
+    # No data volume: the docs describe none, so none is invented here.
+    # Outbound access needed from the container: TCP 443 to *.akeyless.io and TCP 5671 to mq.akeyless.io.
+    networks:
+      - lab_net
+    # TODO: verify against docs - health endpoint/command for the standalone gateway.
+    # healthcheck:
+    #   test: ["CMD", "TODO_verify"]
+
+  # Future (task 4): a database on the same network, reached by SERVICE NAME (e.g. host "db").
+  # "localhost" inside the gateway container is the gateway itself, never the DB.
+  # Alternative: the host IP (not localhost). TODO: verify against docs.
+  # db:
+  #   image: postgres:TODO_verify_tag
+  #   networks: [lab_net]
+
+networks:
+  lab_net:
+    name: akeyless-lab-net   # user-defined network: containers on it resolve each other by name
