@@ -1,7 +1,7 @@
 # Akeyless Gateway in Docker (lab)
 
 Facts come from docs.akeyless.io (standalone Docker deploy + advanced config).
-Still unverified: pinned image version tag, standalone health endpoint, DB reachability details.
+Still unverified: pinned image version tag, standalone health endpoint, DB reachability from the Gateway app (Target connection).
 
 ## Setup
 1. Copy `.env.example` into the repo-root `.env` (git-ignored) and put the real API Key values there.
@@ -40,3 +40,22 @@ Ports: 8000 console, 5696 KMIP; optional 8080/8081 REST, 8200 vault proxy, 18888
 - Enter Access ID = `GATEWAY_ACCESS_ID` and Access Key = `GATEWAY_ACCESS_KEY`, both read from the git-ignored repo-root `.env` (values are never written in this repo).
 - Tell the browser "Never" when it offers to save the password.
 - Verified 2026-12-20: login through the Access Key tab works (the Email form with the Access ID fails).
+
+## PostgreSQL (task 4)
+A database is a program that stores data; here it runs as the container `akeyless-lab-postgres` (service `postgres`) on the same network as the Gateway.
+- Image `postgres:16`. The tag 16 is our choice (variable `POSTGRES_TAG`), not from the Akeyless docs. TODO: verify supported versions.
+- Variables in the repo-root `.env` (names and fake values in `.env.example`): `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`. On the first start the image creates this user (a superuser) and database.
+- The Gateway connects to host `postgres`, port `5432` (service name, not `localhost`). The superuser can create roles (CREATEROLE), which the Dynamic Secret will need. TODO: verify the minimal privileges against Akeyless docs.
+- Healthcheck: `pg_isready` (answers "is the DB accepting connections?"). Wait for `healthy` in `docker compose ps`.
+- Port 5432 is published only on `127.0.0.1` and only for `psql` from your machine. The Gateway does not need it. Change it with `POSTGRES_HOST_PORT` if 5432 is busy.
+- Named volume `akeyless-lab-postgres-data` keeps the data after `down`. `down -v` deletes it.
+
+Commands:
+    docker compose --env-file ../.env up -d postgres     # start only the DB
+    docker compose --env-file ../.env exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select version();"'
+    docker exec akeyless-lab-gateway getent hosts postgres   # does the Gateway resolve the name?
+
+Verified 2026-12-20: healthy, `select version()` returns PostgreSQL 16.16, the user is a superuser with CREATEROLE, the Gateway container resolves `postgres` (172.18.0.3). Not verified: an actual TCP connection from the Gateway (no nc/curl/bash in its image) and the Akeyless Target itself.
+
+## Lab database users
+Only the admin user from `.env` exists. Optional user testing is described in `docker/db/users-map.md`. `docker/db/seed.sh` (optional) creates a small sample table.

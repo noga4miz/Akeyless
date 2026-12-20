@@ -43,12 +43,40 @@ services:
     # healthcheck:
     #   test: ["CMD", "TODO_verify"]
 
-  # Future (task 4): a database on the same network, reached by SERVICE NAME (e.g. host "db").
+  # Task 4: PostgreSQL on the same network. The Gateway reaches it by SERVICE NAME "postgres", port 5432.
   # "localhost" inside the gateway container is the gateway itself, never the DB.
-  # Alternative: the host IP (not localhost). TODO: verify against docs.
-  # db:
-  #   image: postgres:TODO_verify_tag
-  #   networks: [lab_net]
+  postgres:
+    # The image name "postgres" is the official Docker Hub image. The tag (16) is OUR choice,
+    # not from the Akeyless docs. TODO: verify against Akeyless docs which PostgreSQL versions are supported.
+    image: postgres:${POSTGRES_TAG:-16}
+    container_name: akeyless-lab-postgres
+    restart: unless-stopped
+    environment:
+      # Official postgres image variables: first start creates this user (superuser) and database.
+      # Lab superuser = simplest way to let the Akeyless Target create roles (needs CREATEROLE).
+      # TODO: verify against Akeyless docs the minimal privileges for a PostgreSQL Target.
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      # Only for psql FROM THE HOST. The Gateway does NOT need it (it uses postgres:5432 on lab_net).
+      # Bound to 127.0.0.1 so the DB is not exposed to the local network.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      # Named volume: roles/data survive "down" and restarts. Removed only by "down -v".
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready = "is the server accepting connections?" (exit 0 = yes)
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - lab_net
+
+volumes:
+  postgres_data:
+    name: akeyless-lab-postgres-data
 
 networks:
   lab_net:

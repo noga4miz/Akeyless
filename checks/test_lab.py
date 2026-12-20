@@ -1,0 +1,135 @@
+"""Checks for the Akeyless lab (Gateway + Postgres + CLI + SDK script).
+
+Run:  dynamic-secret/.venv/bin/python -m pytest checks -v
+Safe by design: nothing is created in Akeyless, nothing secret is printed.
+A check that cannot run yet (for example the Dynamic Secret) is SKIPPED, never "passed".
+"""
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+NET = "akeyless-lab-net"
+
+
+def load_env():
+    """Read the repo-root .env into a dict (values stay in memory, never printed)."""
+    env = {}
+    for line in (ROOT / ".env").read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            env[k.strip()] = v.strip().strip('"\'')   # values may be quoted
+    return env
+
+
+ENV = load_env()
+# Our workspace folder in Akeyless: taken from AKEYLESS_ITEM_NAME in .env (no personal name hard-coded).
+PATH = os.path.dirname(ENV["AKEYLESS_ITEM_NAME"])
+DYNAMIC_ITEM = f"{PATH}/pg-dynamic-ro"        # name from the B5 plan
+PY = ROOT / "dynamic-secret/.venv/bin/python"  # the venv that has the SDK
+# Values that must never appear in files or output: every .env value whose NAME ends with KEY, PASSWORD or SECRET
+# (not names that merely contain "KEY", like AKEYLESS_ITEM_NAME, which is just a path).
+SECRET_VALUES = [v for k, v in ENV.items() if v and len(v) >= 8 and re.search("(KEY|PASSWORD|SECRET)$", k)]
+
+
+def run(cmd, extra_env=None, timeout=120):
+    """Run a command, return (exit code, stdout+stderr). One helper for every check."""
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                       cwd=ROOT, env={**os.environ, **(extra_env or {})})
+    return p.returncode, p.stdout + p.stderr
+
+
+def psql(user, password, sql):
+    """Run SQL from ANOTHER container on the lab network (inside the DB container, local logins ignore passwords)."""
+    return run(["docker", "run", "--rm", "--network", NET, "-e", "PGPASSWORD",
+                "postgres:16", "psql", "-h", "postgres", "-U", user, "-d", ENV["POSTGRES_DB"], "-tAc", sql],
+               extra_env={"PGPASSWORD": password})
+
+
+# ---------- Repo hygiene ----------
+def test_env_file_is_git_ignored():
+    code, _ = run(["git", "check-ignore", ".env"])
+    assert code == 0
+
+
+def test_no_secret_values_in_files_of_this_branch():
+    """None of the secret values from .env may appear in any file that git would commit."""
+    _, changed = run(["git", "diff", "--name-only", "main"])
+    _, new = run(["git", "ls-files", "--others", "--exclude-standard"])
+    skip = (".claude/", ".vscode/", ".pdf", ".pptx", ".venv/")
+    files = [f for f in (changed + new).splitlines() if f and not any(s in f for s in skip)]
+    leaks = [f for f in files if (ROOT / f).is_file()
+             and any(s in (ROOT / f).read_text(errors="ignore") for s in SECRET_VALUES)]
+    assert not leaks, f"secret value found in: {leaks}"   # only file names are printed
+
+
+def test_compose_file_is_valid():
+    code, out = run(["docker", "compose", "-f", "docker/docker-compose.yml", "--env-file", ".env", "config", "-q"])
+    assert code == 0, out[:300]
+
+
+# ---------- Gateway ----------
+@pytest.mark.parametrize("name", ["akeyless-lab-gateway", "akeyless-lab-postgres"])
+def test_container_is_running(name):
+    _, out = run(["docker", "inspect", "-f", "{{.State.Status}}", name])
+    assert out.strip() == "running"
+
+
+def test_gateway_console_answers():
+    _, out = run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "http://localhost:8000/console"])
+    assert out.strip() in {"200", "301", "302", "307"}
+
+
+def test_gateway_resolves_postgres_by_name():
+    code, out = run(["docker", "exec", "akeyless-lab-gateway", "getent", "hosts", "postgres"])
+    assert code == 0 and "postgres" in out
+
+
+# ---------- Postgres ----------
+def test_postgres_is_healthy():
+    _, out = run(["docker", "inspect", "-f", "{{.State.Health.Status}}", "akeyless-lab-postgres"])
+    assert out.strip() == "healthy"
+
+
+def test_only_the_admin_db_user_exists():
+    _, out = run(["docker", "exec", "akeyless-lab-postgres", "sh", "-c",
+                  "psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -tAc \"select rolname from pg_roles where rolname !~ '^pg_'\""])
+    assert out.split() == [ENV["POSTGRES_USER"]]
+
+
+@pytest.mark.parametrize("password, should_work", [
+    (ENV["POSTGRES_PASSWORD"], True),
+    ("wrong-password-on-purpose", False),
+], ids=["right-password", "wrong-password"])   # ids: so the password never shows in the test name
+def test_db_password_is_checked(password, should_work):
+    code, _ = psql(ENV["POSTGRES_USER"], password, "select 1")
+    assert (code == 0) is should_work
+
+
+def test_sample_table_has_rows():
+    code, out = psql(ENV["POSTGRES_USER"], ENV["POSTGRES_PASSWORD"], "select count(*) from lab_items")
+    assert code == 0 and int(out.strip()) >= 1
+
+
+# ---------- CLI and SDK (restricted API key from task 2) ----------
+def test_cli_can_list_my_items():
+    code, out = run(["akeyless", "list-items", "--path", PATH, "--profile", "default"])
+    assert code == 0 and "MySecret" in out
+
+
+def test_sdk_script_fetches_static_secret_without_printing_it():
+    code, out = run([str(PY), "dynamic-secret/fetch_secret.py", f"{PATH}/MySecret", "--type", "static"])
+    assert code == 0 and out.startswith("ok"), out[:200]
+    assert not any(s in out for s in SECRET_VALUES)
+
+
+# ---------- Dynamic Secret (needs the Target + Dynamic Secret created in the console) ----------
+def test_dynamic_secret_fetch_returns_a_temporary_user():
+    code, _ = run(["akeyless", "describe-item", "--name", DYNAMIC_ITEM, "--profile", "default"])
+    if code != 0:
+        pytest.skip("Dynamic Secret not created yet (or not visible to the restricted API key)")
+    code, out = run([str(PY), "dynamic-secret/fetch_secret.py", DYNAMIC_ITEM, "--type", "dynamic"])
+    assert code == 0 and out.startswith("ok"), out[:200]

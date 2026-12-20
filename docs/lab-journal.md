@@ -58,3 +58,102 @@
 - **Why:** that form is for email + password users. An API Key is a different auth method.
 - **Solution:** under "Or continue with" choose the **Access Key** tab and enter Access ID + Access Key there (values from the git-ignored `.env`). Decline the browser's "save password" offer so the key is not stored in the browser.
 - **Status:** verified - login through the Access Key tab works. Documented in `docker/README.md`, section "Logging in to the Gateway console".
+
+## 2026-12-20 - Task 4 (B5): Postgres, Target, Dynamic Secret (branch `akeyless/B5-postgres-dynamic-secret`)
+
+**Status: IN PROGRESS.** The DB part is done and verified by running. The Akeyless part (Target, Dynamic Secret, fetch by script/CI) is not started.
+
+**What was done (verified by running)**
+- Added service `postgres` (container `akeyless-lab-postgres`, image `postgres:${POSTGRES_TAG:-16}`) to `docker/docker-compose.yml`, on network `akeyless-lab-net`. Tag 16 is our choice, not from the Akeyless docs.
+- Named volume `akeyless-lab-postgres-data`; healthcheck `pg_isready`; port published only on `127.0.0.1:5432`.
+- The container reached `healthy`. `psql` `select version()` returned PostgreSQL 16.16. The lab user is a superuser.
+- The Gateway container (not restarted) resolves `postgres` to 172.18.0.3 with `getent`.
+- `.env` got three new variables `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (fake lab values, never written here). They are documented in `docker/.env.example`.
+
+**Values for the Target (later):** host `postgres`, port `5432`, db/user/password from `.env`. Use the service name, not `localhost`.
+
+**Researched from docs.akeyless.io (read in docs, NOT yet run)**
+- `akeyless target create db --db-type postgres --host postgres --port 5432 --user-name .. --pwd .. --db-name ..`
+- `akeyless dynamic-secret create postgresql --name .. --target-name .. --gateway-url http://<gw>:8000 --user-ttl .. --postgresql-statements ".." --postgresql-revoke-statement ".."`
+- Fetch: `akeyless dynamic-secret get-value --name .. [--profile ..]`
+- Auth: `akeyless configure --profile .. --access-id .. --access-key .. --access-type access_key`
+- Corrections to the old draft: `get-dynamic-secret-value --gateway-url` is not the CLI form; `localhost` and `-p 5432` are not needed.
+- Doc page: https://docs.akeyless.io/docs/create-dynamic-secret-to-sql-db. A Hebrew research page exists outside the repo: `/home/ubuntu/main/docs-he/postgres-dynamic-secret-2026-12-20.html`.
+
+**Still unverified (TODO: verify)**
+- Real TCP from the Gateway to `postgres:5432`: the Gateway image has no `nc`, `curl` or `bash`, so only name resolution was checked.
+- Gateway log "SDR engine not supported in this account tier": not found in the docs; unknown whether it affects Dynamic Secrets. Test at creation.
+- TTL value format (for example `15m`).
+- `target create db` vs `create-db-target`: check `--help`.
+- Minimal DB grants (the lab uses a superuser).
+- Supported Postgres versions.
+- Exact output format of `get-value`.
+
+**CLI `--help` check (2026-12-20, local only, no network)** - CLI version 1.158.0
+- `akeyless target create db` has `-t, --db-type` (mysql/mssql/hanadb/postgres/...), `--host`, `--port`, `--user-name`, `--pwd`, `--db-name`. Confirms the researched command.
+- `akeyless dynamic-secret create postgresql` has `-u, --gateway-url` (default `http://localhost:8000`, matches our Gateway), `--target-name`, `--user-ttl` (default `60m`), `--postgresql-statements`, `--postgresql-revoke-statement`.
+- The default creation statement grants `CONNECT ON DATABASE postgres`. Our DB is `labdb`, so we must pass our own statements.
+- `akeyless dynamic-secret get-value` has `--name`, `--target`, `--host`, `--profile`. It has NO `--gateway-url`.
+
+**DB users map**: `docker/db/users-map.md`, seed in `docker/db/seed.sql` + `docker/db/seed.sh`. Two fixed users (`lab_reader`, `lab_writer`) were tried and checked from another container (select/insert/drop/wrong-password results matched), and were then removed (see "Change" below). Lesson: a login from inside the DB container ignores passwords (trust), so test from another container.
+
+## 2026-12-20 - Task 4b (B6): fetch a secret with the Akeyless Python SDK (branch `akeyless/B5-postgres-dynamic-secret`, not committed)
+
+**Status: PARTLY VERIFIED.** The static-secret path was run for real. The dynamic-secret path is written but NOT run, because no Dynamic Secret exists yet.
+
+**Files**
+- `dynamic-secret/fetch_secret.py` - the script.
+- `dynamic-secret/requirements.txt` - pinned: `akeyless==5.0.47`, `python-dotenv==1.2.4`.
+- `dynamic-secret/README.md` - how to run it.
+- `dynamic-secret/.venv` - local virtual environment (git-ignored).
+- `.env.example` (repo root, new) - fake placeholders for `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY`, `AKEYLESS_ITEM_NAME`. The real values stay in the git-ignored `.env`.
+- `.gitignore` - added `.venv/` and `__pycache__/`.
+
+**Flow in the script**
+1. `Auth` with access id + access key returns a token.
+2. `describe_item` finds the item type (`--type auto|static|dynamic`; `auto` is the default).
+3. Static item: `get_secret_value`. Dynamic item: `get_dynamic_secret_value`.
+- The item name is a CLI argument; default is env `AKEYLESS_ITEM_NAME`. Credentials come from the root `.env`.
+- Safe output: values are never printed. A static secret prints `ok` and the key names; a dynamic secret prints the username and the password length only.
+
+**Verified from the docs/SDK:** pip package `akeyless`; classes/methods `Auth`, `get_secret_value`, `get_dynamic_secret_value`, `describe_item`; default host `https://api.akeyless.io`. Hebrew research page (outside the repo): `/home/ubuntu/main/docs-he/akeyless-python-sdk-2026-12-20.html`.
+
+**Real test today (redacted)**
+- Static secret `/Candidate GitHub Access/login/noga4miz/MySecret`, read with the restricted API Key: OK. `item_type` = `STATIC_SECRET`, value length 6 (the value itself is not recorded).
+- The role permissions were not changed.
+
+**Still unverified (TODO: verify)**
+- Field names in the dynamic-secret response (the code accepts `user`/`username` and `password`).
+- The `item_type` string for dynamic secrets.
+- The local Gateway URL: `http://localhost:8081` is only a guess.
+- Whether the restricted key may read dynamic secrets. This is a user decision; the requirement was not to widen the permissions.
+
+**Next step:** after the Target and the Dynamic Secret exist, run `fetch_secret.py <name> --type dynamic`.
+
+## 2026-12-20 - Earlier tasks (written from the presentation `docs/Akeyless-Assignment.pptx`)
+
+- **B0 - login and clock start:** done on 2026-12-20 (exact hour not recorded, not critical). Access ID/Key stored only in the git-ignored `.env`. TODO: verify `GITHUB_USERNAME` is saved and the Access Role was viewed.
+- **B1 - console tour:** marked done by the user (screens captured). The deck has no tour slide yet. Needed screens: Auth Methods list, an Access Role with its Rules and associated auth methods, Items > New showing the secret types.
+- **B2 - static secret:** `MySecret` under `/Candidate GitHub Access/login/noga4miz`, API Key auth method `Cli`, Access Role with an Items rule (Read + List). Hurdle: 401 on the first fetch, caused by a role rule of type Auth Methods instead of Items; fixed with an Items rule and the full secret path.
+- **B3 - CLI:** installed from the Akeyless site, profile configured with the API Key, `akeyless get-secret-value --name "<full path>/MySecret"` works. `akeyless -h` and `get-secret-value -h` outputs were captured as evidence.
+
+**Hurdle (2026-12-20): 401 when creating the Target from the CLI**
+- Command: `akeyless target create db --db-type postgres --host postgres ...` with the `default` CLI profile.
+- Result: `401 UnauthorizedAccess` for the profile's access id (the same API Key the Gateway uses). Nothing was created.
+- Cause (from B2): the Access Role of this API Key only has an Items rule with Read + List. It has no rule for Targets and no Create on Items.
+- Fix options: add rules to the role in the console (Targets: Read/Create/Update/Delete/List; Items: Create/Update/Delete on the candidate path), or create the Target and Dynamic Secret in the console logged in as the user. Decision pending.
+
+CLI help screens (full text) are saved in `docs/evidence/cli-help.md` for the presentation.
+
+**Decision (2026-12-20): the API Key role stays least-privilege**
+- Task 2 requires the API Key's Access Role to be Read + List only, so it must NOT be widened. Therefore the CLI profile `default` (this API Key) cannot create the Target or the Dynamic Secret.
+- The Target and the Dynamic Secret are created by the user in a console (logged in as herself, not with the API Key). The API Key is only used to FETCH the dynamic secret by script, so the Dynamic Secret must live under the same folder the role covers: `/Candidate GitHub Access/login/noga4miz/`.
+- TODO: verify that the existing Items rule (Read + List) is enough for `akeyless dynamic-secret get-value` with this API Key.
+
+**Change (2026-12-20):** the fixed DB users `lab_reader` and `lab_writer` were removed (dropped from the DB; seed.sql keeps only the sample table). User testing is now an optional section in `docker/db/users-map.md`.
+
+## 2026-12-20 - Automated checks for this branch (`checks/`)
+- `pytest` checks: 14 passed, 1 skipped (Dynamic Secret fetch, not created yet). Run: `dynamic-secret/.venv/bin/python -m pytest checks -v`.
+- Covers: `.env` ignored by git, no secret value in files to commit, compose config valid, both containers running, Gateway console answers, Gateway resolves `postgres`, DB healthy, only the admin DB user exists, right DB password accepted and wrong one refused, CLI lists items, SDK script fetches the static secret without printing it.
+- Lesson: pytest prints parameter values in test names; use `ids=` so a password never shows in the output.
+- The `pr-reviewer` agent now runs these checks and reports PASSED / FAILED / SKIPPED separately.
