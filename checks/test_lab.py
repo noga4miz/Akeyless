@@ -115,13 +115,13 @@ def test_only_the_admin_db_user_exists():
     assert out.split() == [ENV["POSTGRES_USER"]]
 
 
-@pytest.mark.parametrize("password, should_work", [
-    (ENV["POSTGRES_PASSWORD"], True),
-    ("wrong-password-on-purpose", False),
-], ids=["right-password", "wrong-password"])   # ids: so the password never shows in the test name
-def test_db_password_is_checked(password, should_work):
+@pytest.mark.parametrize("use_right_password", [True, False], ids=["right-password", "wrong-password"])
+def test_db_password_is_checked(use_right_password):
+    # The parameter is only a True/False flag: Allure stores parameter values in its result files,
+    # so the real password must never be a parameter. It is picked here, inside the test.
+    password = ENV["POSTGRES_PASSWORD"] if use_right_password else "wrong-password-on-purpose"
     code, _ = psql(ENV["POSTGRES_USER"], password, "select 1")
-    assert (code == 0) is should_work
+    assert (code == 0) is use_right_password   # no f-string: the message cannot carry the password
 
 
 def test_sample_table_has_rows():

@@ -146,7 +146,25 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # B10.6 (later): build and publish the single Allure report here (if: always()).
+      # ONE Allure report for both stages ("1. Environment" + "2. UI"): a single index.html, built on the host.
+      # Needs Node (for the allure CLI; used only if node_modules is missing because the UI stage did not run).
+      # No lab needed. !cancelled(): report on pass and fail. A missing stage folder is skipped inside the script.
+      - name: Setup Node (for Allure)
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22   # TODO: verify the allure CLI's minimum Node version on the first run
+      - name: Build Allure report
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        run: ./scripts/ci-allure.sh
+      - name: Upload Allure report
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: playwright-ts/allure-report/
+          retention-days: 7
+          if-no-files-found: warn
       # B11 step: pending user decision (fetching a Dynamic Secret from the runner would call api.akeyless.io).
 
       # Always tear down, even if a test failed or the guard skipped (it exits 0 when there is no .env).

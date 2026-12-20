@@ -9,8 +9,11 @@ if [[ ! -x "$PY" ]]; then
   python3 -m venv "$ROOT/dynamic-secret/.venv"
   "$PY" -m pip install --quiet -r "$ROOT/checks/requirements.txt" -r "$ROOT/dynamic-secret/requirements.txt"
 fi
+# Make sure allure-pytest is present even in an older venv (no-op when already installed).
+"$PY" -m pip install --quiet -r "$ROOT/checks/requirements.txt"
 cd "$ROOT"
-exec "$PY" -m pytest checks -v \
+# Results go to allure-results/env (collected into the single report by ci-allure.sh).
+exec "$PY" -m pytest checks -v --alluredir allure-results/env --clean-alluredir \
   --deselect checks/test_lab.py::test_cli_can_list_my_items \
   --deselect checks/test_lab.py::test_sdk_script_fetches_static_secret_without_printing_it \
   --deselect checks/test_lab.py::test_dynamic_secret_fetch_returns_a_temporary_user

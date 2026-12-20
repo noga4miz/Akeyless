@@ -12,7 +12,14 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [
+    ['list'],
+    ['html', { open: 'never' }],
+    // Allure results of the UI stage; the unified report is generated from this folder plus the checks folder.
+    // detail:false = Playwright's own steps (like Fill "<typed value>") are not recorded, so the typed Access ID
+    // and Key never reach the results. Own steps and screenshots are kept. The custom reporter also drops traces.
+    ['./reporters/allure-safe.ts', { resultsDir: 'allure-results/ui', detail: false }],
+  ],
   use: {
     // Host: the gateway is on 127.0.0.1:8000. In the container BASE_URL=http://gateway:8000 (service name).
     baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:8000',
