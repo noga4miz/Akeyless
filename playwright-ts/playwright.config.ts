@@ -1,12 +1,11 @@
 import { defineConfig } from '@playwright/test';
 import dotenv from 'dotenv';
 import path from 'path';
+import { STATE_FILE } from './auth/paths';
 
 // The .env file lives in the repo root (shared by all tasks), one folder above this file.
 // Variables already set (container env, CI secrets) win over the file.
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
-
-const STATE_FILE = 'auth/state.json';
 
 export default defineConfig({
   testDir: '.',
@@ -19,12 +18,13 @@ export default defineConfig({
     baseURL: process.env.BASE_URL ?? 'http://127.0.0.1:8000',
     trace: 'retain-on-failure',      // keep a trace only on failure
     // Evidence: one screenshot at the end of EVERY test (pass or fail). Screenshots are small;
-    // video is off because it takes much more space. The setup project turns all of this off.
+    // video is off because it takes much more space. The setup project turns off the automatic ones.
     screenshot: 'on',
     video: 'off',
   },
   projects: [
-    // 1) Logs in and saves the session. No trace/screenshot here: they would record the typed key.
+    // 1) Logs in and saves the session. Automatic trace/screenshot/video are off here: they would record
+    //    the typed key. Only the masked step pictures taken by evidence() are made.
     {
       name: 'setup',
       testMatch: /auth\/login\.setup\.ts/,

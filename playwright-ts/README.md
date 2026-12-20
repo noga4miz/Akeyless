@@ -40,4 +40,10 @@ docker compose --env-file ../.env --profile tests run --rm playwright
 ## Screenshots (test evidence)
 - Every test (except login setup) saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
 - Video is off (screenshots take less space).
-- The login setup (`auth/login.setup.ts`) records nothing (no trace, screenshot or video), because it types the Access Key.
+- The login setup (`auth/login.setup.ts`) has automatic trace, screenshot and video off, because it types the Access Key.
+- Instead, the setup takes 4 per-step pictures with `evidence()` (`utils/evidence.ts`), saved in `docs/evidence/`:
+  - `b7-step1-login-page.png`
+  - `b7-step2-access-key-tab.png`
+  - `b7-step3-fields-masked.png`
+  - `b7-step4-home.png`
+- The Access ID and Access Key fields are masked in these pictures, so no key is visible.

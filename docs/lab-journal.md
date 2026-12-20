@@ -179,7 +179,7 @@ CLI help screens (full text) are saved in `docs/evidence/cli-help.md` for the pr
 
 **Container**
 - Compose service `playwright` under the profile `tests`, user `1000:1000` (no root-owned files; verified).
-- `ipc: host` (recommended in the Playwright docs; TODO: verify).
+- `ipc: host` (verified at https://playwright.dev/docs/docker: "Using --ipc=host is recommended when using Chromium"); `init: true` added (same page recommends --init).
 - Only `AKEYLESS_ACCESS_ID` and `AKEYLESS_ACCESS_KEY` are passed in.
 - `BASE_URL=http://gateway:8000`, because `127.0.0.1` inside a container is the container itself.
 - The service runs `npm ci` and then `npx playwright test`; the browsers come from the image.
@@ -206,7 +206,8 @@ Branch: `akeyless/B7-ui-login-container`
 - Why screenshots and not video: the user chose whichever takes less space. Each screenshot is about 81K.
 - The "setup" project (`auth/login.setup.ts`) keeps trace, screenshot and video `'off'`, because it types the Access Key and a recording could capture it.
 - Run: container (`docker compose --env-file ../.env --profile tests run --rm playwright`, from `docker/`): 2 passed, exit 0; `tsc` ok.
-- Output: `test-results/<test-folder>/test-finished-1.png` and copies inside `playwright-report/data/*.png`. No screenshot for the setup test.
+- Output: `test-results/<test-folder>/test-finished-1.png` and copies inside `playwright-report/data/*.png`. No automatic screenshot for the setup test.
+- Setup evidence (branch `akeyless/B7-ui-login-container`): instead of automatic recording, `auth/login.setup.ts` takes 4 per-step pictures with `evidence()` from `utils/evidence.ts`: `docs/evidence/b7-step1-login-page.png`, `b7-step2-access-key-tab.png`, `b7-step3-fields-masked.png`, `b7-step4-home.png`. The Access ID and Access Key fields are masked in them. Automatic trace, screenshot and video stay off in the setup project.
 - Sizes: `playwright-report` 604K, `test-results` 96K. Secret scan: the access key was not found in either folder.
 - `docs/evidence/b7-playwright-report.png` was left unchanged.
 
@@ -223,3 +224,16 @@ Branch: `akeyless/B7-ui-login-container`
 - **Hurdle (2026-12-20, task B8-evidence, branch `akeyless/B7-ui-login-container`):** blank screenshot on an SPA right after goto -> wait for a visible element (nav Items link) before the screenshot. In the smoke test "saved session opens the console home page", step 1 took its picture right after `page.goto('/console/home')`, so it showed a blank grey page. Fix: `await expect(loc(page, 'nav.items')).toBeVisible();` before the screenshot (no sleeps). Same cause as the first login picture, already fixed in `LoginPage.open()`.
 - Verified (fresh container run, `docker compose --env-file ../.env --profile tests run --rm playwright`): 2 passed (setup + smoke), exit 0; `tsc` clean. Both smoke pictures show the drawn Home page (sidebar Items, Gateways, Products Overview). Setup test: 4 pictures, both credential fields masked (solid magenta) in steps 2 and 3; secret grep clean.
 - The test list with assertions and steps is in `docs/test-catalog.md`.
+
+## B7/B8: review fixes (2026-12-20)
+
+Branch: `akeyless/B7-ui-login-container`
+
+- `STATE_FILE` now lives in `playwright-ts/auth/paths.ts` (single source, imported by `playwright.config.ts` and `auth/login.setup.ts`).
+- A missing or empty `AKEYLESS_ACCESS_ID` or `AKEYLESS_ACCESS_KEY` now fails the setup with "AKEYLESS_ACCESS_ID is missing or empty (set it in .env or CI secrets)" (verified, exit 1).
+- `docker/docker-compose.yml`, service `playwright`: the two vars use `${VAR:-}`, so compose does not need them at parse time (the setup test reports the problem instead). `ipc: host` kept and `init: true` added (see above).
+- Image tag `v1.66.1-noble` equals `@playwright/test` 1.66.1 in `package.json` (the docs page examples show v1.66.0; matching the npm version is what matters).
+- Open note for B10: a plain `docker compose up -d` still needs `GATEWAY_ACCESS_ID`, `GATEWAY_ACCESS_KEY`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (their `:?` guards stay); CI must set them.
+- Container run after the fixes: 2 passed, exit 0.
+- New pytest check `test_playwright_container_matches_package_version` in `checks/test_lab.py`: the image tag equals the `@playwright/test` version, the `playwright` service is in profile `tests`, and the login files exist. Lab checks now: 15 passed, 1 skipped (the Dynamic Secret check, not ready yet).
+- Open decision (user): a missing Access ID/Key now fails the setup instead of skipping it.

@@ -4,6 +4,7 @@ Run:  dynamic-secret/.venv/bin/python -m pytest checks -v
 Safe by design: nothing is created in Akeyless, nothing secret is printed.
 A check that cannot run yet (for example the Dynamic Secret) is SKIPPED, never "passed".
 """
+import json
 import os
 import re
 import subprocess
@@ -69,6 +70,19 @@ def test_no_secret_values_in_files_of_this_branch():
 def test_compose_file_is_valid():
     code, out = run(["docker", "compose", "-f", "docker/docker-compose.yml", "--env-file", ".env", "config", "-q"])
     assert code == 0, out[:300]
+
+
+def test_playwright_container_matches_package_version():
+    """B7: the image tag must equal the @playwright/test version, and the service must sit in profile 'tests'."""
+    compose = (ROOT / "docker/docker-compose.yml").read_text()
+    version = json.loads((ROOT / "playwright-ts/package.json").read_text())["devDependencies"]["@playwright/test"]
+    assert f"mcr.microsoft.com/playwright:v{version}-" in compose
+    # "config --services" only lists service names (no values, no containers started)
+    code, out = run(["docker", "compose", "-f", "docker/docker-compose.yml", "--env-file", ".env",
+                     "--profile", "tests", "config", "--services"])
+    assert code == 0 and "playwright" in out.split()
+    for f in ["auth/login.setup.ts", "auth/paths.ts", "pages/LoginPage.ts", "playwright.config.ts"]:
+        assert (ROOT / "playwright-ts" / f).is_file(), f
 
 
 # ---------- Gateway ----------

@@ -7,7 +7,7 @@ import data from '../locators/locators.json';
 //   loc(page, 'items.deleteButton', { name: 'foo' })   // "{name}" placeholders are filled from vars
 export interface LocatorEntry {
   by: 'role' | 'label' | 'placeholder' | 'text' | 'testid' | 'css' | 'xpath';
-  role?: string; name?: string; text?: string; id?: string; selector?: string; exact?: boolean;
+  role?: Parameters<Page['getByRole']>[0]; name?: string; text?: string; id?: string; selector?: string; exact?: boolean;
 }
 type Root = Pick<Page, 'getByRole' | 'getByLabel' | 'getByPlaceholder' | 'getByText' | 'getByTestId' | 'locator'>;
 
@@ -23,7 +23,8 @@ export function loc(root: Root, key: string, vars: Record<string, string> = {}):
       return vars[k];
     });
   switch (e.by) {
-    case 'role': return root.getByRole(e.role as any, e.name ? { name: fill(e.name), exact: e.exact } : undefined);
+    // role is required when by is 'role'
+    case 'role': return root.getByRole(e.role!, e.name ? { name: fill(e.name), exact: e.exact } : undefined);
     case 'label': return root.getByLabel(fill(e.text), { exact: e.exact });
     case 'placeholder': return root.getByPlaceholder(fill(e.text), { exact: e.exact });
     case 'text': return root.getByText(fill(e.text), { exact: e.exact });

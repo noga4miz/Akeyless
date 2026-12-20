@@ -84,8 +84,10 @@ services:
     container_name: akeyless-lab-playwright
     # Run as the host user (uid 1000 = the image's pwuser) so reports are not owned by root.
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-    # Recommended by the Playwright Docker docs for Chromium (shared memory). TODO: verify still required.
+    # Playwright Docker docs: "Using --ipc=host is recommended when using Chromium" (else it can run out of memory and crash): https://playwright.dev/docs/docker
     ipc: host
+    # Same page recommends --init (avoids PID 1 special signal/zombie handling): https://playwright.dev/docs/docker
+    init: true
     working_dir: /work
     volumes:
       # The project folder from the host: code in, report/test-results/auth state out (they survive the container).
@@ -95,8 +97,10 @@ services:
       # Inside a container 127.0.0.1 is the container itself: reach the gateway by its service name.
       BASE_URL: http://gateway:8000
       # Only the two values the login needs (from ../.env or CI secrets), not the whole .env.
-      AKEYLESS_ACCESS_ID: ${AKEYLESS_ACCESS_ID:?set AKEYLESS_ACCESS_ID in .env}
-      AKEYLESS_ACCESS_KEY: ${AKEYLESS_ACCESS_KEY:?set AKEYLESS_ACCESS_KEY in .env}
+      # No ":?" guard here: compose reads the whole file, so it would break "up -d" without the tests profile.
+      # An empty value is fine: playwright-ts/auth/login.setup.ts fails with a clear error naming the variable.
+      AKEYLESS_ACCESS_ID: ${AKEYLESS_ACCESS_ID:-}
+      AKEYLESS_ACCESS_KEY: ${AKEYLESS_ACCESS_KEY:-}
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
     command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
     depends_on:
