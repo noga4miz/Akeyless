@@ -4,7 +4,7 @@
 
 ## 2026-12-20 - Task 3: Akeyless Gateway in Docker (branch `akeyless/B3-gateway-docker`)
 
-**Status:** files prepared only. The real gateway was NOT started and nothing was pulled (assignment clock not started, no real credentials).
+**Status:** done. Files were prepared first; after the assignment clock started the gateway was started with the real API Key (see results below). Console login verified.
 
 **What was done**
 - Researched docker deploy on docs.akeyless.io (standalone Docker, advanced Docker configuration, gateway network connectivity, create dynamic secret to SQL DB).
@@ -30,7 +30,6 @@
 - Version tag to pin instead of `latest`.
 - Health endpoint for the standalone gateway.
 - DB reachability from the gateway: shared Docker network + service name, or host IP (not `localhost`).
-- That the container really starts and the console login works.
 
 **Notes**
 - There was no "tasks" folder in `/home/ubuntu/main`.
