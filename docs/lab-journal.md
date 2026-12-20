@@ -157,3 +157,69 @@ CLI help screens (full text) are saved in `docs/evidence/cli-help.md` for the pr
 - Covers: `.env` ignored by git, no secret value in files to commit, compose config valid, both containers running, Gateway console answers, Gateway resolves `postgres`, DB healthy, only the admin DB user exists, right DB password accepted and wrong one refused, CLI lists items, SDK script fetches the static secret without printing it.
 - Lesson: pytest prints parameter values in test names; use `ids=` so a password never shows in the output.
 - The `pr-reviewer` agent now runs these checks and reports PASSED / FAILED / SKIPPED separately.
+
+**Board (2026-12-20):** B5 and B6 closed (DB in compose, SDK script, `checks/`, PR #2). New open mandatory task **B5a**: create the Target and the Dynamic Secret in the console as the GitHub user, then one successful `fetch_secret.py <name> --type dynamic` and `checks/`.
+
+## 2026-12-20 - B7: UI login test in a container (branch `akeyless/B7-ui-login-container`)
+
+**What was done**
+- New Playwright project in `playwright-ts/`: one setup project that logs in to the Gateway console with the Access Key and one smoke test.
+- `@playwright/test` is pinned to `1.66.1` (exact, no `^`) because the Docker image tag must match the library. The image `mcr.microsoft.com/playwright:v1.66.1-noble` was verified to exist with `docker manifest inspect`.
+
+**Login page (inspected read-only with an aria snapshot, Gateway 5.9.0)**
+- Tabs: Email / SAML / OIDC / Access Key / Certificate / Universal ID / Alias.
+- The Access Key tab shows textboxes "Access ID" and "Access Key" and a button "Sign in".
+- After login the URL is `/console/home` and the side nav has a link "Items".
+- The page footer mentions reCAPTCHA; it did not block the API-key login.
+
+**Design decisions**
+- Locators by role and name, taken from the real page, all in `locators/locators.json`.
+- A setup project with `dependencies` instead of a manual `npm run login` step.
+- Explicit assertions (`toHaveURL` /console/home, "Items" link visible, "Sign in" hidden); no sleeps.
+
+**Container**
+- Compose service `playwright` under the profile `tests`, user `1000:1000` (no root-owned files; verified).
+- `ipc: host` (recommended in the Playwright docs; TODO: verify).
+- Only `AKEYLESS_ACCESS_ID` and `AKEYLESS_ACCESS_KEY` are passed in.
+- `BASE_URL=http://gateway:8000`, because `127.0.0.1` inside a container is the container itself.
+- The service runs `npm ci` and then `npx playwright test`; the browsers come from the image.
+- Run (from `docker/`): `docker compose --env-file ../.env --profile tests run --rm playwright`
+
+**Results**
+- Host, headless: 2 passed (setup 3.0s, smoke 1.3s).
+- Container: 2 passed (3.1s, 1.4s).
+- Secret scan: the access key was not found in `playwright-report/` or `test-results/`.
+- `auth/state.json` is git-ignored (checked with `git check-ignore`).
+
+**Hurdle:** a `state.json` saved in the container redirected to the login page on the host, because the saved session is bound to the origin (`gateway:8000` vs `127.0.0.1:8000`). Solution: every run logs in again; the state file is not shared between host and container.
+
+**Decision**
+- UI tests run on the Gateway console (API-key login, CI-ready). The assignment text says "SaaS console"; `BASE_URL` is a parameter, so it can be changed. TODO: verify whether console.akeyless.io accepts API-key login.
+- CI plan (B10): start the Gateway inside the GitHub Actions job (with secrets) and run the same compose service.
+- Evidence: clean container run (old report deleted first) -> 2 passed, exit code 0; HTML report screenshot: `docs/evidence/b7-playwright-report.png`. Report folder `playwright-ts/playwright-report/` is git-ignored; open it with `npm run report`.
+
+## B8-basic: screenshots as test evidence (2026-12-20)
+
+Branch: `akeyless/B7-ui-login-container`
+
+- `playwright-ts/playwright.config.ts`: global `use` now has `screenshot: 'on'` and `video: 'off'` (implements the "Test evidence" rule in `CLAUDE.md`).
+- Why screenshots and not video: the user chose whichever takes less space. Each screenshot is about 81K.
+- The "setup" project (`auth/login.setup.ts`) keeps trace, screenshot and video `'off'`, because it types the Access Key and a recording could capture it.
+- Run: container (`docker compose --env-file ../.env --profile tests run --rm playwright`, from `docker/`): 2 passed, exit 0; `tsc` ok.
+- Output: `test-results/<test-folder>/test-finished-1.png` and copies inside `playwright-report/data/*.png`. No screenshot for the setup test.
+- Sizes: `playwright-report` 604K, `test-results` 96K. Secret scan: the access key was not found in either folder.
+- `docs/evidence/b7-playwright-report.png` was left unchanged.
+
+## B8-evidence: step screenshots and test catalog (2026-12-20)
+
+Branch: `akeyless/B7-ui-login-container`
+
+- New helper `playwright-ts/utils/evidence.ts`: `evidence(page, testInfo, name, mask[])` takes a named screenshot with a mask and attaches it to the HTML report.
+- `pages/LoginPage.ts`: `loginWithAccessKey` was split into `selectAccessKeyTab`, `fillCredentials`, `signIn`, so each step can have a screenshot. `secretFields()` returns the Access ID and Access Key textboxes.
+- Setup test: 4 step screenshots (login page, Access Key tab, fields filled, home page after Sign in). Smoke test: 2 step screenshots plus the automatic end-of-test one.
+- **Decision (masking):** both credential fields are masked in every login screenshot, whatever the input type. Trace stays OFF in the setup project (a trace would record the typed key). Video stays off: the user prefers the smallest evidence, screenshots.
+- **Hurdle:** the first screenshot was blank, because the console is a single-page app and the page was captured before it rendered. Solution: `open()` now waits for the Access Key tab.
+- Result: container, 2 passed, exit 0; `tsc --noEmit` ok on the host; secret scan of `playwright-report/` and `test-results/` clean.
+- **Hurdle (2026-12-20, task B8-evidence, branch `akeyless/B7-ui-login-container`):** blank screenshot on an SPA right after goto -> wait for a visible element (nav Items link) before the screenshot. In the smoke test "saved session opens the console home page", step 1 took its picture right after `page.goto('/console/home')`, so it showed a blank grey page. Fix: `await expect(loc(page, 'nav.items')).toBeVisible();` before the screenshot (no sleeps). Same cause as the first login picture, already fixed in `LoginPage.open()`.
+- Verified (fresh container run, `docker compose --env-file ../.env --profile tests run --rm playwright`): 2 passed (setup + smoke), exit 0; `tsc` clean. Both smoke pictures show the drawn Home page (sidebar Items, Gateways, Products Overview). Setup test: 4 pictures, both credential fields masked (solid magenta) in steps 2 and 3; secret grep clean.
+- The test list with assertions and steps is in `docs/test-catalog.md`.

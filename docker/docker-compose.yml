@@ -74,6 +74,36 @@ services:
     networks:
       - lab_net
 
+  # Task 5: Playwright UI tests in a container (same image locally and on GitHub Actions).
+  # profile "tests" = NOT started by "up -d"; run it on demand:
+  #   docker compose --env-file ../.env --profile tests run --rm playwright
+  playwright:
+    profiles: ["tests"]
+    # Official image; browsers are inside. Tag MUST equal "@playwright/test" in playwright-ts/package.json.
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    container_name: akeyless-lab-playwright
+    # Run as the host user (uid 1000 = the image's pwuser) so reports are not owned by root.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    # Recommended by the Playwright Docker docs for Chromium (shared memory). TODO: verify still required.
+    ipc: host
+    working_dir: /work
+    volumes:
+      # The project folder from the host: code in, report/test-results/auth state out (they survive the container).
+      - ../playwright-ts:/work
+    environment:
+      HOME: /tmp                          # npm needs a writable home for its cache
+      # Inside a container 127.0.0.1 is the container itself: reach the gateway by its service name.
+      BASE_URL: http://gateway:8000
+      # Only the two values the login needs (from ../.env or CI secrets), not the whole .env.
+      AKEYLESS_ACCESS_ID: ${AKEYLESS_ACCESS_ID:?set AKEYLESS_ACCESS_ID in .env}
+      AKEYLESS_ACCESS_KEY: ${AKEYLESS_ACCESS_KEY:?set AKEYLESS_ACCESS_KEY in .env}
+    # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      - gateway
+    networks:
+      - lab_net
+
 volumes:
   postgres_data:
     name: akeyless-lab-postgres-data
