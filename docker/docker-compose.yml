@@ -27,8 +27,11 @@ services:
       # - "18888:18888"  # Web UI
     environment:
       # Authentication with an API Key (values come from the git-ignored repo-root .env).
-      GATEWAY_ACCESS_ID: ${GATEWAY_ACCESS_ID:?set GATEWAY_ACCESS_ID in .env}
-      GATEWAY_ACCESS_KEY: ${GATEWAY_ACCESS_KEY:?set GATEWAY_ACCESS_KEY in .env}
+      # The Gateway identity is the "builder" key (it needs Targets permission to read a Target when a
+      # Dynamic Secret is created). lab-reader stays read-only and is NOT the gateway identity.
+      # Empty default keeps `docker compose config` and CI safe; the gateway cannot log in without them.
+      GATEWAY_ACCESS_ID: ${AKEYLESS_BUILDER_ACCESS_ID:-}
+      GATEWAY_ACCESS_KEY: ${AKEYLESS_BUILDER_ACCESS_KEY:-}
       GATEWAY_ACCESS_TYPE: access_key
       # Optional names (docs default for the cluster: defaultCluster).
       CLUSTER_NAME: ${CLUSTER_NAME:-defaultCluster}

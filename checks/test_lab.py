@@ -29,7 +29,7 @@ def load_env():
 ENV = load_env()
 # Our workspace folder in Akeyless: taken from AKEYLESS_ITEM_NAME in .env (no personal name hard-coded).
 PATH = os.path.dirname(ENV["AKEYLESS_ITEM_NAME"])
-DYNAMIC_ITEM = f"{PATH}/pg-dynamic-ro"        # name from the B5 plan
+DYNAMIC_ITEM = f"{PATH}/lab-postgres-dynamic"  # real name created in the account
 PY = ROOT / "dynamic-secret/.venv/bin/python"  # the venv that has the SDK
 # Values that must never appear in files or output: every .env value whose NAME ends with KEY, PASSWORD or SECRET
 # (not names that merely contain "KEY", like AKEYLESS_ITEM_NAME, which is just a path).
@@ -109,8 +109,9 @@ def test_postgres_is_healthy():
 
 
 def test_only_the_admin_db_user_exists():
+    # Dynamic Secret users are named tmp_* and live only for the TTL (2m), so they are not counted.
     _, out = run(["docker", "exec", "akeyless-lab-postgres", "sh", "-c",
-                  "psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -tAc \"select rolname from pg_roles where rolname !~ '^pg_'\""])
+                  "psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -tAc \"select rolname from pg_roles where rolname !~ '^pg_' and rolname !~ '^tmp_'\""])
     assert out.split() == [ENV["POSTGRES_USER"]]
 
 

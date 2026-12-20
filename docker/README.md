@@ -19,7 +19,7 @@ Ports: 8000 console, 5696 KMIP; optional 8080/8081 REST, 8200 vault proxy, 18888
 
 ## Needs
 - Outbound TCP 443 to `*.akeyless.io` and TCP 5671 to `mq.akeyless.io`.
-- Auth: API Key (`GATEWAY_ACCESS_ID`, `GATEWAY_ACCESS_KEY`, `GATEWAY_ACCESS_TYPE=access_key`).
+- Auth: API Key of the builder identity (compose maps `AKEYLESS_BUILDER_ACCESS_ID/KEY` from `.env` to `GATEWAY_ACCESS_ID/KEY`, with `GATEWAY_ACCESS_TYPE=access_key`). Why: a Dynamic Secret is created by the Gateway reading the Target with its own identity, so that identity needs Targets permission; the reader key stays read-only.
   Email/password (`ADMIN_ACCESS_ID`/`ADMIN_PASSWORD`) exists but is not for production and not with MFA.
 - No data volume is documented, so none is used.
 
@@ -37,7 +37,7 @@ Ports: 8000 console, 5696 KMIP; optional 8080/8081 REST, 8200 vault proxy, 18888
 ## Logging in to the Gateway console
 - Open `http://localhost:8000/console`.
 - On the sign-in page do NOT use the default "Email" form (it is for email + password and fails with "Authentication failed" for an API Key). Under "Or continue with" click the **Access Key** tab.
-- Enter Access ID = `GATEWAY_ACCESS_ID` and Access Key = `GATEWAY_ACCESS_KEY`, both read from the git-ignored repo-root `.env` (values are never written in this repo).
+- Enter Access ID = `AKEYLESS_ACCESS_ID` and Access Key = `AKEYLESS_ACCESS_KEY` (the reader key), both read from the git-ignored repo-root `.env` (values are never written in this repo).
 - Tell the browser "Never" when it offers to save the password.
 - Verified 2026-12-20: login through the Access Key tab works (the Email form with the Access ID fails).
 

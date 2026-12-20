@@ -1,10 +1,130 @@
 # Akeyless
 
-Akeyless technical assignment (Automation & QA).
+Akeyless technical assignment (Automation & QA). A local lab: an Akeyless Gateway and a Postgres database in Docker, a Python script that fetches secrets, a Playwright (TypeScript) UI test project, and a set of lab checks.
 
-## Contents
-- `docker/` - Akeyless Gateway in Docker (task 3). See `docker/README.md` for setup and commands. Status: prepared, not yet run against the real service.
-- `docs/lab-journal.md` - dated log of what was done, what was verified and what was not.
+Everything here is written in English. Real credentials are never in this repo (see "Secrets").
+
+## Contents (every folder)
+
+| Path | What it is | Details |
+|---|---|---|
+| `docker/` | `docker-compose.yml`: Akeyless Gateway (task 3), Postgres (task 4), and the Playwright test container (profile `tests`). `docker/db/` has the DB seed and notes. | `docker/README.md` |
+| `dynamic-secret/` | `fetch_secret.py`: logs in with an API Key and fetches a static or a dynamic secret (task 4, script part). Prints no secret values. | `dynamic-secret/README.md` |
+| `playwright-ts/` | Playwright UI tests for the Gateway console (task 5). Today: login setup + one smoke test. | `playwright-ts/README.md` |
+| `checks/` | `pytest` lab checks for the whole lab (Gateway, DB, CLI, script, repo hygiene). | `checks/README.md` |
+| `data/akeyless-users.json` | The two test users (API Key + Access Role) and a permission matrix. Names of env variables only, never values. | section "Test users" below |
+| `docs/lab-journal.md` | Dated log: what was done, commands, versions, results, hurdles, decisions, what is not verified. | the journal |
+| `docs/test-catalog.md` | The tests that exist, their assertions and steps, and the tests still to add. | the catalog |
+| `docs/evidence/` | Screenshots and redacted outputs. | "Evidence index" below |
+| `docs/Akeyless-Assignment.pptx` | Draft presentation (some slides are placeholders marked MISSING SLIDE). | |
+| `.env.example` | Template for the git-ignored `.env`, fake values only. `docker/.env.example` is the template for the Gateway/DB variables. | |
+
+## How to run each part
+
+All commands assume the repo root `.env` exists (copy `.env.example` and `docker/.env.example`, put the real values there; `.env` is git-ignored).
+
+**1. Gateway and Postgres (tasks 3 and 4, from `docker/`)**
+
+    cd docker
+    docker compose --env-file ../.env config        # check the file, starts nothing
+    docker compose --env-file ../.env up -d         # start gateway + postgres
+    docker compose --env-file ../.env ps            # wait for "healthy" on postgres
+    docker compose --env-file ../.env logs -f gateway
+    docker compose --env-file ../.env down          # stop (the DB data volume stays)
+
+Console: `http://localhost:8000/console`. Log in with the **Access Key** tab (the Email form fails for an API Key). Details: `docker/README.md`.
+
+**2. Fetch a secret by script (task 4, from `dynamic-secret/`)**
+
+    python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+    .venv/bin/python fetch_secret.py "/path/to/item"                 # type detected
+    .venv/bin/python fetch_secret.py "/path/to/item" --type dynamic
+
+Works today on the static secret `MySecret`. The dynamic path also ran successfully end to end on 2026-12-20 (see "Status").
+
+**3. Playwright UI tests (task 5)**
+
+In a container (the way CI will run them), from `docker/`:
+
+    docker compose --env-file ../.env --profile tests run --rm playwright
+
+On the host, from `playwright-ts/`:
+
+    npm ci && npx playwright install chromium
+    npx playwright test            # headless
+    npm run test:headed            # see the browser
+    npm run report                 # open the HTML report
+    npm run typecheck
+
+**4. Lab checks (from the repo root)**
+
+    dynamic-secret/.venv/bin/python -m pip install -r checks/requirements.txt   # once
+    dynamic-secret/.venv/bin/python -m pytest checks -v
+
+PASSED, FAILED and SKIPPED are different results; SKIPPED is not a pass.
+
+## Test users (data/akeyless-users.json)
+One file lists the test users and their type. A "user" here is an API Key auth method plus its Access Role (not a human login). Today: `restricted` (read+list only, exists; auth method `lab-reader`, formerly `Cli`) and `builder` (create/update/delete on items and targets; auth method `lab-builder`, role `lab-builder-role`; verified by CLI on 2026-12-20, see `docs/evidence/api-keys-cli-check.md`). The file holds env variable names, the rules, and a permission matrix (each cell marked verified, expected or TODO: verify). Real Access IDs and Keys are only in the git-ignored `.env` (template `.env.example`), never in this file.
+
+## Authentication of the UI tests, and its limits
+- The tests log in to the Gateway console with an **API Key** on the **Access Key** tab (Access ID + Access Key from `.env` or from CI secrets). An API Key has no 2FA, so the login can be automated and can run in CI.
+- The setup project (`playwright-ts/auth/login.setup.ts`) logs in once and saves the session in `playwright-ts/auth/state.json` (git-ignored). The other tests reuse it.
+- Limits:
+  - The Email tab (email + password) fails for an API Key; do not use it.
+  - The session expires, so every run logs in again.
+  - A saved session is tied to the origin: one saved in the container (`gateway:8000`) does not work on the host (`127.0.0.1:8000`).
+  - The setup project records no trace, screenshot or video, because it types the key. Its step pictures mask both credential fields.
+  - A missing or empty `AKEYLESS_ACCESS_ID` / `AKEYLESS_ACCESS_KEY` makes the setup fail with a clear message (an open decision: fail or skip).
+- **Open decision (for the user):** the assignment text says "SaaS console" (console.akeyless.io). Our tests run against the local **Gateway console** (`http://127.0.0.1:8000/console`, Gateway 5.9.0). `BASE_URL` is a parameter, so it can change. Whether console.akeyless.io accepts API-key login: TODO: verify. GitHub OIDC login is the other method the assignment names; it was not used.
+
+## Status against the assignment (2026-12-20)
+
+| Assignment item | Status | Where |
+|---|---|---|
+| Task 1: console tour (auth methods, access roles, kinds of secrets) | done by the user; screens for the deck still to add | `docs/Akeyless-Assignment.pptx` slide 3 |
+| Task 2: `MySecret`, API Key, Access Role Read+List, CLI fetch | done | journal "Earlier tasks", pptx slides 4-9 |
+| Task 3: Gateway in Docker (`:8000/console`) | done, login verified | `docker/`, journal B3 |
+| Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. CI fetch not done (B11) | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
+| Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
+| Task 5: create a static secret, assert, second check (CLI), cleanup | NOT done (B8) | planned: `docs/test-catalog.md` section "Tests to add" |
+| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | headed/headless scripts exist; trace on failure and parameters not done (B9) | |
+| CI (GitHub Actions) | NOT done (B10, B11) | |
+| Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
+| Presentation | draft with missing slides | `docs/Akeyless-Assignment.pptx` |
+
+Dynamic Secret (2026-12-20): created and fetched. The blocker was the Gateway identity: creating a Dynamic Secret makes the Gateway read the Target with its OWN identity, and the Gateway was running with the reader key (read+list only). The Gateway now runs with the builder key (compose maps `AKEYLESS_BUILDER_ACCESS_ID/KEY` from `.env`). Details: `docs/evidence/dynamic-secret-run.md`.
+
+### Gateway allowed-access (B5a, solved by changing the Gateway identity)
+
+Two permission layers must both allow an action: the Gateway's own allowed-access list (errors: 401 `NotAllowedForThisGateway`) and the account role (errors: 403 "missing read permissions on target ...").
+
+Change made, with explicit approval, using the reader token on the local Gateway (the builder cannot edit this list). First `gateway-create-allowed-access` with `--permissions dynamic_secret` (not enough, the 401 stayed), then the update to the final list:
+
+    akeyless gateway-update-allowed-access --name lab-builder-allowed --access-id <lab-builder access id> --permissions defaults,general,dynamic_secret --gateway-url http://127.0.0.1:8000
+
+- Final permissions: `defaults,general,dynamic_secret` (`is_valid` true, entry id 4258647). `admin` not used, `targets` not tried.
+- Result: the 401 is gone. New error: `403 Forbidden ... missing read permissions on target ".../lab-postgres-target"`. Correction: an earlier note said the id in the 403 was the builder. It was the READER id, because the Gateway identity was the reader. No role was changed; the reader stays Read+List. Fix: the Gateway now runs with the builder key. The entry `lab-builder-allowed` is no longer present (`gateway-get-allowed-access` gives 404) and is no longer needed.
+- Show one entry: `akeyless gateway-get-allowed-access --name lab-builder-allowed --gateway-url http://127.0.0.1:8000` (there is no list command).
+- Undo: `akeyless gateway-delete-allowed-access --name lab-builder-allowed --gateway-url http://127.0.0.1:8000` (reader token).
+- UI alternative (Manage Gateway in the Gateway console): not available to our keys.
+- Sources: `docs/evidence/gateway-allowed-access-help.md` (local `--help`), https://docs.akeyless.io/docs/cli-reference-gateway, https://docs.akeyless.io/docs/gateway-access-permissions, https://docs.akeyless.io/docs/gateway-access-permissions-reference. The error name is not in the docs (TODO: verify).
+
+## Evidence index (`docs/evidence/`)
+
+| File | What it shows |
+|---|---|
+| `b7-step1-login-page.png` | Login page opened |
+| `b7-step2-access-key-tab.png` | Access Key tab selected (fields masked) |
+| `b7-step3-fields-masked.png` | Access ID and Access Key typed, both fields masked |
+| `b7-step4-home.png` | Console home page after Sign in |
+| `b7-playwright-report.png` | HTML report of the container run (2 passed) |
+| `cli-help.md` | Text of `akeyless -h` and related help screens (CLI 1.158.0) |
+| `api-keys-cli-check.md` | Table: what each API key may do, checked with the CLI |
+| `api-keys-cli-check.raw.txt` | Redacted raw output behind that table |
+| `gateway-allowed-access-help.md` | Local `--help` text of the four `gateway-*-allowed-access` commands (CLI 1.158.0) |
+| `dynamic-secret-run.md` | The runs: 401, 403, then the final success (create, reader fetch, DB proof, expiry) |
+
+No file in `docs/evidence/` contains a key or a secret value. Still missing (pictures to take later): Task 1 console tour screens, Gateway login and `docker ps`, Target and Dynamic Secret in the console, an HTML report of the B8 run.
 
 ## Secrets
-Credentials go only in a git-ignored `.env` (template: `docker/.env.example`, fake values). Never commit real keys.
+Credentials go only in a git-ignored `.env` (templates: `.env.example` at the repo root and `docker/.env.example`, fake values) or in CI secrets. Never commit real keys. The tests, the script and the checks never print a key or a secret value.

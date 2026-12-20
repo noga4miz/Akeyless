@@ -1,0 +1,138 @@
+$ auth [reader]  -> exit 0
+auth OK
+$ get-secret-value MySecret  -> exit 0
+value length = 6
+$ list-items  -> exit 0
+{
+  "items": [
+    {
+      "item_name": "/Candidate GitHub Access/login/noga4miz/MySecret",
+      "item_id": 556785816,
+      "display_id": "8gvco1kq5hTm-cmoqcyt2wmut",
+      "item_type": "STATIC_SECRET",
+      "item_sub_type": "generic",
+      "item_metadata": "",
+      "item_tags": [
+        "static-secret"
+      ],
+      "item_size": 0,
+      "last_version": 1,
+      "with_customer_fragment": false,
+      "is_enabled": true,
+      "public_value": "",
+      "certificates": "",
+      "protection_key_name": "",
+      "client_permissions": [
+        "read",
+        "list"
+      ],
+      "item_state": "Enabled",
+      "auto_rotate": false,
+      "item_general_info": {
+        "secure_remote_access_details": {
+          "ssh_private_key": true,
+          "category": "web"
+        },
+        "
+$ create-secret (expect denied)  -> exit 1
+failed to create the requested secret: Desc: failed to obtain upload secret credentials, Error: Desc: Failed to get upload secret creds. Status 401 Unauthorized, Error: UnauthorizedAccess. Message: account id: acc-8gvco1kq5hTm, access id: ****. unauthorized access for access id ****. Please contact 
+$ delete-item on a NON-existing name (expect denied)  -> exit 1
+failed to delete item /Candidate GitHub ****: Desc: Failed to delete item. Status 401 Unauthorized, Error: UnauthorizedAccess. Message: account id: acc-8gvco1kq5hTm, access id: ****. unauthorized access for access id ****. Please contact your account admin for additional information or visit this li
+$ target list  -> exit 0
+{
+  "targets": null,
+  "next_page": ""
+}
+--- reader: read-only common ---
+$ list-roles  -> exit 0
+{
+  "roles": null,
+  "next_page": ""
+}
+$ auth-method list  -> exit 0
+{
+  "auth_methods": null,
+  "next_page": ""
+}
+$ describe-permissions MySecret item  -> exit 0
+{
+  "client_permissions": [
+    "read",
+    "list"
+  ]
+}
+$ auth [builder]  -> exit 0
+auth OK
+$ list-items  -> exit 0
+{
+  "items": [
+    {
+      "item_name": "/Candidate GitHub Access/login/noga4miz/MySecret",
+      "item_id": 556785816,
+      "display_id": "8gvco1kq5hTm-cmoqcyt2wmut",
+      "item_type": "STATIC_SECRET",
+      "item_sub_type": "generic",
+      "item_metadata": "",
+      "item_tags": [
+        "static-secret"
+      ],
+      "item_size": 0,
+      "last_version": 1,
+      "with_customer_fragment": false,
+      "is_enabled": true,
+      "public_value": "",
+      "certificates": "",
+      "protection_key_name": "",
+      "client_permissions": [
+        "read",
+        "list",
+        "update",
+        "delete",
+        "create"
+      ],
+      "item_state": "Enabled",
+      "auto_rotate": false,
+      "item_general_info": {
+        "secure_remote_access_details": {
+          "ssh_private_key": 
+$ create-secret  -> exit 0
+A new secret named /Candidate GitHub **** was successfully created
+$ get new secret  -> exit 0
+length = 12
+$ update-secret-val  -> exit 0
+The value of secret /Candidate GitHub **** was successfully updated
+$ get after update  -> exit 0
+length = 13
+$ delete-item (cleanup)  -> exit 0
+Item /Candidate GitHub **** was successfully deleted
+$ confirm gone (expect error)  -> exit 1
+gone: null
+failed to get the value of the requested secrets: Desc: failed to obtain secret access credentials, Error: Desc: Failed to get secret access creds. Status 404 Not Found, Error: NotFound. Message:
+$ get-secret-value MySecret  -> exit 0
+value length = 6
+$ target list  -> exit 0
+{
+  "targets": null,
+  "next_page": "e30="
+}
+--- builder: read-only common ---
+$ list-roles  -> exit 0
+{
+  "roles": null,
+  "next_page": ""
+}
+$ auth-method list  -> exit 0
+{
+  "auth_methods": null,
+  "next_page": ""
+}
+$ describe-permissions MySecret item  -> exit 0
+{
+  "client_permissions": [
+    "read",
+    "list",
+    "update",
+    "delete",
+    "create"
+  ]
+}

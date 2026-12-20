@@ -37,3 +37,15 @@ Last result: 2026-12-20, in the container: 2 passed (setup + chromium), exit 0. 
 ## Open
 
 - Step pictures verified (2026-12-20, container run, 2 passed): both smoke pictures show the drawn Home page (sidebar Items, Gateways, Products Overview); the setup test has 4 pictures with both credential fields masked in steps 2 and 3.
+
+## Tests to add (not implemented yet)
+
+These are plans, not results. Every locator and message below is TODO: verify (the create form and the error text have not been seen yet).
+
+| ID | Task | Test | Notes |
+|---|---|---|---|
+| B8 (idea 3.1) | 5 | Create a static secret with a unique name (`PlaywrightSecret_<timestamp>`) under `/Candidate GitHub Access/login/<user>/`; assert it appears in the Items list or details page; second check with the CLI; delete it in teardown, also when the test fails | needs a key that may create items: the `builder` user in `data/akeyless-users.json` (the `restricted` key may not) |
+| B8 (idea 3.6) | 5 | Missing permissions (negative): with the `restricted` key, trying to create a secret fails; `MySecret` stays visible, other items are not | CLI already showed 401 UnauthorizedAccess for the reader creating a secret (`docs/evidence/api-keys-cli-check.md`); the UI error text is TODO: verify |
+| B9 | 5 | Same tests headed and headless, trace on failure, one intentional failure for diagnosis | keep trace OFF for any step that types a key |
+| B13 | extra | Regression extension: create/read/update/delete, negative cases | optional |
+
