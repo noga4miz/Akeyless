@@ -128,8 +128,8 @@ export class ItemsPage {
 
   // ---- B8.2: create a Static Secret and clean up. Writes ONLY objects whose name starts with the test prefix. ----
 
-  // Fills the open create form (Text format) and presses Finish. The value field is masked in the picture.
-  async createStaticSecret(name: string, location: string, value: string) {
+  // Types the Name, chooses the Location and types the Value (Text format). The value field is masked in the picture.
+  async fillStaticSecret(name: string, location: string, value: string) {
     const valueBox = loc(this.page, 'createForm.textbox', { name: 'Value' });
     await step(this.page, 'Type the Name, choose the Location and type the Value (value hidden)', async () => {
       await loc(this.page, 'createForm.textbox', { name: 'Name' }).fill(name);
@@ -137,8 +137,21 @@ export class ItemsPage {
       await loc(this.page, 'createForm.option', { name: location }).click();
       await valueBox.fill(value);
     }, [valueBox]);
+  }
+
+  // Fills the open create form and presses Finish.
+  async createStaticSecret(name: string, location: string, value: string) {
+    await this.fillStaticSecret(name, location, value);
     await step(this.page, 'Click Finish: the secret is created and its page opens', async () => {
       await loc(this.page, 'createForm.button', { name: 'Finish' }).click();
+    });
+  }
+
+  // Negative case: the form shows the message and Finish is disabled, so nothing can be sent.
+  async expectCreateRefused(message: string) {
+    await step(this.page, `Check the form shows "${message}" and Finish is disabled`, async () => {
+      await expect(loc(this.page, 'createForm.text', { name: message })).toBeVisible();
+      await expect(loc(this.page, 'createForm.button', { name: 'Finish' })).toBeDisabled();
     });
   }
 

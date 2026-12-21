@@ -54,3 +54,24 @@ test('B8.3-1 Items: the created Static Secret has the typed value in the CLI', a
     expect(same, 'the CLI returns the value typed in the UI (exit code 0 and equal text)').toBe(true);
   });
 });
+
+// B8.4: the restricted (read-only) user cannot create. The form itself refuses: after name, folder and value are typed it shows
+// a "not authorized" message and Finish stays disabled, so no request is sent. The builder user is skipped (B8.2 covers it).
+test('B8.4-1 Items: the restricted user cannot create a Static Secret', async ({ loggedIn, itemsPage, account, secretName }) => {
+  await describeTest({
+    ids: ['B8.4-1'],
+    description: 'The restricted (read-only) user fills the Create Static Secret form (name, candidate folder, fake value): the form shows "You are not authorized to create Items at this location", Finish stays disabled, and no item with that name exists afterwards.',
+    area: 'Items',
+    kind: 'Negative',
+    story: 'Create Static Secret denied',
+    user: account.userName,
+  });
+  expectedResult('B8.4-1', account.userName);
+
+  await itemsPage.openStaticSecretForm();
+  await itemsPage.fillStaticSecret(secretName, created.location, created.value);
+  await itemsPage.expectCreateRefused(created.deniedMessage);
+  await itemsPage.open();
+  await itemsPage.filterByName(secretName);
+  await itemsPage.expectNoItems();
+});

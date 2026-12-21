@@ -98,5 +98,14 @@
     "builder": {
       "result": "pass"
     }
+  },
+  "B8.4-1": {
+    "restricted": {
+      "result": "denied"
+    },
+    "builder": {
+      "result": "skip",
+      "reason": "the builder user may create; that is B8.2"
+    }
   }
 }
