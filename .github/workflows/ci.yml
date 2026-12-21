@@ -12,6 +12,12 @@ name: CI
 # No schedule.
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Which UI tests: all (default) or smart (chosen from the changed files, see scripts/ci-scope.sh)'
+        type: choice
+        options: [all, smart]
+        default: all
   pull_request:
     branches: [main]
   push:
@@ -28,9 +34,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Stage 1: static checks (own file lint.yml: gitleaks + scripts/ci-lint.sh). Uses no secrets, so it is safe anywhere.
+  # Stage 1a: static checks (own file lint.yml: gitleaks + scripts/ci-lint.sh). Uses no secrets, so it is safe anywhere.
+  # Runs IN PARALLEL with the lab (no `needs` between them); nothing is published unless lint is green (see allure).
   lint:
     uses: ./.github/workflows/lint.yml
+
+  # Stage 1b: choose the test scope (all | login | none) from the changed files; rules in scripts/ci-scope.sh.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read, pull-requests: read}   # lets `gh api pulls/N/files` work on private repos too
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+      reason: ${{ steps.scope.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v7          # shallow: only the scripts are needed
+      - id: scope
+        uses: ./.github/actions/scope
+        with:
+          scope-input: ${{ inputs.scope }}
+          github-token: ${{ github.token }}
 
   # Stage 2: build the machine, run the tests, tear the machine down - ONE job = ONE runner (Jenkins: one agent),
   # so the lab (Gateway + Postgres, ~5 GB image) is pulled once. The job calls two "functions" (local composite actions):
@@ -38,7 +61,9 @@ jobs:
   #   tests = function 2: pytest checks + Playwright UI tests + evidence (scan + upload)       .github/actions/tests
   env-and-tests:
     name: env and tests
-    needs: lint                 # start only after lint passed
+    # Trade-off accepted knowingly: no `needs: lint`, so on a PR the lab/tests may start before gitleaks finishes (fork guard unchanged).
+    needs: scope                # lint runs in parallel (the PR is red anyway if lint fails)
+    if: needs.scope.outputs.scope != 'none'   # docs-only change = no lab, no tests
     runs-on: ubuntu-latest
     timeout-minutes: 45         # the Gateway image is ~5.2 GB, first pull is slow
     # Job outputs for the report job. ready=false means guard skipped/red (written before the guard exits 1);
@@ -79,6 +104,8 @@ jobs:
         id: tests
         if: steps.env.outputs.ready == 'true'
         uses: ./.github/actions/tests
+        with:
+          scope: ${{ needs.scope.outputs.scope }}   # all = every UI test, login = login smoke only
 
       # Red result: the tests action ends green by design; this plain step fails the job when checks/UI tests failed.
       # It runs before "down", so job.status is 'failure' there and the lab logs get uploaded.
@@ -105,8 +132,9 @@ jobs:
   # Only the five secrets are passed (explicitly, no "secrets: inherit"); only the publish scan step uses them.
   allure:
     name: allure
-    needs: env-and-tests
-    if: ${{ !cancelled() && needs.env-and-tests.outputs.ready == 'true' && needs.env-and-tests.outputs.clean == 'true' }}
+    needs: [lint, env-and-tests]
+    # lint must be green (secret scan of the history) before anything is published to gh-pages.
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.env-and-tests.outputs.ready == 'true' && needs.env-and-tests.outputs.clean == 'true' }}
     permissions:
       contents: write       # publish: push to the gh-pages branch
       pull-requests: write  # report: allure-action PR comment
