@@ -95,8 +95,12 @@ services:
     volumes:
       # The project folder from the host: code in, report/test-results/auth state out (they survive the container).
       - ../playwright-ts:/work
+      # B10.15: the Akeyless CLI and its profiles, installed on the host by scripts/install-akeyless-cli.sh (read-only here).
+      - ../.tools:/opt/tools:ro
     environment:
       HOME: /tmp                          # npm needs a writable home for its cache
+      # The CLI must not ask questions (for example "move the binary?"); no TTY in CI.
+      AKEYLESS_CLI_NON_INTERACTIVE: "true"
       # Inside a container 127.0.0.1 is the container itself: reach the gateway by its service name.
       BASE_URL: http://gateway:8000
       # Only the two values the login needs (from ../.env or CI secrets), not the whole .env.
@@ -105,7 +109,29 @@ services:
       AKEYLESS_ACCESS_ID: ${AKEYLESS_ACCESS_ID:-}
       AKEYLESS_ACCESS_KEY: ${AKEYLESS_ACCESS_KEY:-}
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
-    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    # Before the tests: put the CLI on PATH and copy the mounted profiles to where the CLI looks for them
+    # (the home folder of the container user, taken from the passwd entry; the CLI ignores $HOME).
+    # Profiles are mode 600 owned by the host user; this service runs as HOST_UID:HOST_GID (the same user), so it can read them.
+    # No .tools folder = CLI checks are skipped by the tests. A folder that cannot be copied = a loud WARN here, not silence.
+    # Note: when the keys are missing, install-akeyless-cli.sh SKIPs the profiles and exits 0; the CI guard and the
+    # profile checks in the tests cover that case.
+    command:
+      - sh
+      - -c
+      - |
+        export PATH="/opt/tools/bin:$$PATH"
+        [ -x /opt/tools/bin/akeyless ] || echo "WARN: /opt/tools/bin/akeyless is missing (run scripts/install-akeyless-cli.sh); CLI checks will fail or skip"
+        CLI_HOME="$$(getent passwd "$$(id -u)" | cut -d: -f6)"
+        if [ -d /opt/tools/profiles ]; then
+          mkdir -p "$$CLI_HOME/.akeyless" && cp -r /opt/tools/profiles "$$CLI_HOME/.akeyless/" \
+            || echo "WARN: cannot copy the CLI profiles to $$CLI_HOME/.akeyless (uid $$(id -u) cannot read them?)"
+          for f in /opt/tools/profiles/*.toml; do
+            [ -r "$$f" ] || echo "WARN: profile $$f is not readable by uid $$(id -u)"
+          done
+        else
+          echo "WARN: /opt/tools/profiles is missing; no CLI profiles"
+        fi
+        npm ci --no-audit --no-fund && npx playwright test
     depends_on:
       - gateway
     networks:

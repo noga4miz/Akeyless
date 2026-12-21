@@ -85,6 +85,24 @@ def test_playwright_container_matches_package_version():
         assert (ROOT / "playwright-ts" / f).is_file(), f
 
 
+# ---------- Akeyless CLI (B10.15: installed by scripts/install-akeyless-cli.sh into .tools/) ----------
+def test_cli_is_installed_with_the_pinned_version():
+    """The repo-local CLI exists and its version equals CLI_VERSION in the install script (single source of the pin)."""
+    pinned = re.search(r'^CLI_VERSION="([^"]+)"', (ROOT / "scripts/install-akeyless-cli.sh").read_text(), re.M).group(1)
+    cli = ROOT / ".tools/bin/akeyless"
+    assert cli.is_file(), "run: bash scripts/install-akeyless-cli.sh"
+    code, out = run([str(cli), "--version"])
+    print("CLI version output:", out.strip())   # logged on purpose: the version is not a secret
+    assert code == 0 and re.match(rf"Version: {re.escape(pinned)}(\.|$)", out.strip()), out
+
+
+@pytest.mark.parametrize("profile", ["reader", "builder"])
+def test_cli_profile_files_exist(profile):
+    """The install script made one profile per user; only the file names are checked, never the content."""
+    f = ROOT / ".tools/profiles" / f"{profile}.toml"
+    assert f.is_file(), f"profile {profile} missing: check the credentials in .env and run scripts/install-akeyless-cli.sh"
+
+
 # ---------- Gateway ----------
 @pytest.mark.parametrize("name", ["akeyless-lab-gateway", "akeyless-lab-postgres"])
 def test_container_is_running(name):

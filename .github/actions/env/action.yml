@@ -8,7 +8,7 @@ description: Lab environment (Gateway + Postgres) - up, checks, down
 
 inputs:
   step:
-    description: 'up = install Python + start the lab, checks = pytest checks, down = stop the lab'
+    description: 'up = install Python + start the lab, cli = install the Akeyless CLI + profiles, checks = pytest checks, down = stop the lab'
     required: true
   # The rest is needed by "up" only (the script writes .env from them). Never echoed.
   akeyless-access-id:
@@ -59,6 +59,14 @@ runs:
         GATEWAY_TAG: ${{ inputs.gateway-tag }}
         AKEYLESS_ITEM_NAME: ${{ inputs.akeyless-item-name }}
         CLUSTER_NAME: ${{ inputs.cluster-name }}
+
+    # Environment setup: the Akeyless CLI (pinned version, sha256 checked) and one profile per user.
+    # Runs after "up" because the script reads the keys from the .env that "up" wrote (so no extra secrets are passed here).
+    # The Playwright container mounts the result read-only (docker-compose.yml). Must run before the tests.
+    - name: Install Akeyless CLI
+      if: inputs.step == 'cli'
+      shell: bash
+      run: ./scripts/install-akeyless-cli.sh
 
     # Stage "Environment": pytest checks. They read the .env file written above (no secrets in env here).
     - name: Environment checks
