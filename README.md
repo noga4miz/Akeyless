@@ -16,7 +16,7 @@ Everything here is written in English. Real credentials are never in this repo (
 | `docs/lab-journal.md` | Dated log: what was done, commands, versions, results, hurdles, decisions, what is not verified. | the journal |
 | `docs/test-catalog.md` | The tests that exist, their assertions and steps, and the tests still to add. | the catalog |
 | `docs/evidence/` | Screenshots and redacted outputs. | "Evidence index" below |
-| `.github/`, `scripts/` | The CI: workflows `ci.yml` (orchestrator), `lint.yml`, `allure-report.yml`, `allure-publish.yml`; local actions in `.github/actions/`; helper scripts `scripts/ci-*.sh`. | section "CI" below, `playwright-ts/ci/README.md` |
+| `.github/`, `scripts/` | The CI: workflows `ci.yml` (orchestrator), `lint.yml`, `allure.yml`; local actions in `.github/actions/`; helper scripts `scripts/ci-*.sh`. | section "CI" below, `playwright-ts/ci/README.md` |
 | `.env.example` | Template for the git-ignored `.env`, fake values only. `docker/.env.example` is the template for the Gateway/DB variables. | |
 
 ## How to run each part
@@ -126,16 +126,18 @@ No file in `docs/evidence/` contains a key or a secret value. Not in the repo ye
 
 ## CI (GitHub Actions)
 
-One YAML per topic. `.github/workflows/ci.yml` is only the orchestrator (triggers, permissions, concurrency, the secrets guard, and the calls); each topic lives in its own file. The runner (a GitHub-hosted Ubuntu VM) builds the whole lab itself: it does not use anything from a laptop. Nothing is tested against console.akeyless.io.
+One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (triggers, permissions, concurrency, and the calls); each topic lives in its own file. The runner (a GitHub-hosted Ubuntu VM) builds the whole lab itself: it does not use anything from a laptop. Nothing is tested against console.akeyless.io.
 
 | File | Role |
 |---|---|
-| `.github/workflows/ci.yml` | Orchestrator: triggers, `permissions`, concurrency, guard, calls the files below. |
+| `.github/workflows/ci.yml` | Short main: triggers, `permissions`, concurrency; calls the two actions below on one runner, a plain step "Fail when tests failed" (reads the output `failed`), and job `allure`. |
 | `.github/workflows/lint.yml` | Job `lint`: gitleaks action + `scripts/ci-lint.sh`. |
-| `.github/workflows/allure-report.yml` | Reusable: `build report` only (the Allure report, the PR comment). |
-| `.github/workflows/allure-publish.yml` | Reusable: `publish report` (`contents: write`, environment `allure-report`); the five Secrets are used only by its scan step. |
-| `.github/actions/env`, `tests`, `evidence`, `gitleaks` | Local composite actions: lab up/checks/down; UI tests; evidence (stage raw Allure, secret scan, uploads, lab-log scan and upload); gitleaks. |
-| `scripts/ci-*.sh` | The logic the actions call (new: `ci-report-url.sh`, `ci-stage-allure.sh`, `ci-tests.sh`). |
+| `.github/workflows/allure.yml` | ONE reusable workflow (replaces the two old Allure workflows), called once by job `allure` in `ci.yml` (condition: lab ready and scan clean; the five Secrets passed explicitly, no `secrets: inherit`). Jobs: `report` (build the report, PR comment; no secrets; `pull-requests` + `checks` write) and `publish` (`contents: write`, environment `allure-report`; the Secrets only in the scan step; a fork-PR check inside as a second guard). |
+| `.github/actions/env` | Function 1, the environment: secrets guard, lab up, CLI install, lab down (down also uploads the lab logs on failure, input `job-status`). |
+| `.github/actions/tests` | Function 2, the tests: pytest `checks/`, UI tests, then calls the helper `.github/actions/evidence`. It always ends green and exposes outputs, including `failed`. |
+| `.github/actions/evidence` | Helper: stage raw Allure, secret scan, uploads; used by `env` (lab logs on down) and by `tests`. |
+| `.github/actions/gitleaks` | The gitleaks scan used by `lint.yml`. |
+| `scripts/ci-*.sh` | The logic the actions call (new: `ci-env-up.sh` = guard + `.env` + lab up; `ci-report-url.sh`, `ci-stage-allure.sh`, `ci-tests.sh`; `ci-lab-down.sh` changed). |
 
 **When it runs**
 - `pull_request` to `main`: the merge gate. Run from the PR branch before the merge.
@@ -146,15 +148,13 @@ One YAML per topic. `.github/workflows/ci.yml` is only the orchestrator (trigger
 **Jobs**
 1. `lint` (`lint.yml`, no secrets): the gitleaks action scans the git history for secrets (`.gitleaks.toml`); `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax.
 2. `env and tests` (one runner, runs after `lint`):
-   - Secrets guard (`scripts/ci-guard.sh`). On a pull request, missing Secrets make the job red with a clear error (so a merge never rests on tests that did not run). On a manual run or a push, it shows a "SKIPPED (not passed)" notice and the job stays green.
-   - Environment up (action `.github/actions/env`, step `up`): Docker Compose starts the Akeyless Gateway and Postgres on the runner, the same compose file as locally. The Gateway connects out to Akeyless SaaS with an API key (machine access, no email or MFA login).
-   - Environment checks (step `checks`): pytest in `checks/`. Three checks that call akeyless.io from the runner are deselected for now.
-   - UI tests (action `.github/actions/tests`, `scripts/ci-tests.sh`): the Playwright tests run in a container against the local Gateway console (`:8000/console`), logging in with an API key.
-   - Evidence (action `.github/actions/evidence`): step results stage the raw Allure results, run the secret scan (`scripts/ci-secret-scan.sh`) and upload; step logs scan and upload the lab logs. A found Secret value makes the run red and nothing is uploaded or published. Logs are masked with the same list of values and encoded forms.
-   - Lab down always runs (containers and volumes removed, the CI-written `.env` deleted).
-3. `allure report` (no lab; calls `allure-report.yml`, then `allure-publish.yml`):
-   - `build report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table per stage on the run page (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
-   - `publish report` (`allure-publish.yml`): scans the built report, then pushes it to the `gh-pages` branch as `runs/<run_id>/` (one report per run, the last 20 kept, an index page lists them). Skipped for fork PRs (read-only token). The site is public, so only the scanned report goes there.
+   - Environment (action `.github/actions/env`, `scripts/ci-env-up.sh`): the secrets guard (on a pull request, missing Secrets make the job red; on a manual run or a push, a "SKIPPED (not passed)" notice and green), the `.env` file, Docker Compose up (Akeyless Gateway and Postgres, the same compose file as locally; the Gateway connects out to Akeyless SaaS with an API key), and the Akeyless CLI install.
+   - Tests (action `.github/actions/tests`): pytest `checks/` (three checks that call akeyless.io from the runner are deselected for now), the Playwright UI tests in a container against the local Gateway console (`:8000/console`, API key login), and the nested evidence: stage the raw Allure results, secret scan (`scripts/ci-secret-scan.sh`), uploads. A found Secret value makes the run red and nothing is uploaded or published. The action always ends green and returns outputs, including `failed`.
+   - "Fail when tests failed" (plain step in `ci.yml`): turns the job red when the output `failed` says so, so `clean` stays available after failed tests and the report still gets built.
+   - Environment down (`always()` once checkout succeeded; containers and volumes removed, the CI-written `.env` deleted). On failure it also uploads the lab logs (input `job-status`).
+3. `allure` (no lab; calls the reusable `allure.yml`, only when ready and `clean`):
+   - `report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table per stage on the run page (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
+   - `publish` (second job of `allure.yml`): scans the built report, then pushes it to the `gh-pages` branch as `runs/<run_id>/` (one report per run, the last 20 kept, an index page lists them). Skipped for fork PRs (read-only token). The site is public, so only the scanned report goes there.
 
 **Secrets and Variables** (names only; values are set in GitHub > Settings, never in the repo)
 - Secrets: `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (the UI tests), `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (the Gateway), `POSTGRES_PASSWORD`.
@@ -171,7 +171,7 @@ One YAML per topic. `.github/workflows/ci.yml` is only the orchestrator (trigger
 - Audit (B10.12, gitleaks v8.30.1): all refs history (25 commits) 0 leaks, tracked tree 0 leaks. No custom Akeyless rule (the key format is not documented).
 - GitHub setting (the user): Settings > Security and quality > Advanced Security: enable Secret Protection and Push protection (free for public repos).
 
-**Status:** run 50757512328 (B10.10, commit `8e6acbc`) is green: lint, env and tests, build report, publish report. The `allure-report` environment url `https://noga4miz.github.io/Akeyless/runs/50757512328/` is the button on the run page; the link opens only after the Pages switch above. The one-YAML-per-topic structure (`f6e9699`) has no run result yet. TODO: verify on the first red run that the evidence uploads still run after a failed UI test (`job.status` inside a composite action). Details and design notes: `playwright-ts/ci/README.md`.
+**Status:** run 50757512328 (B10.10, commit `8e6acbc`) is green: lint, env and tests, build report, publish report. The `allure-report` environment url `https://noga4miz.github.io/Akeyless/runs/50757512328/` is the button on the run page; the link opens only after the Pages switch above. The one-YAML-per-topic structure (`f6e9699`) and the restructure on branch `akeyless/B16-ci-split` (two composite actions `env` and `tests`, one `allure.yml`) have no run result yet: pending, not verified on GitHub (local only: actionlint, YAML parse, `bash -n`, dry run of the scripts). TODO: verify on the first red run that the job is red, that `allure` still runs when `clean` is true, and that the lab logs are uploaded. Details and design notes: `playwright-ts/ci/README.md`.
 
 ## Secrets
 Credentials go only in a git-ignored `.env` (templates: `.env.example` at the repo root and `docker/.env.example`, fake values) or in CI secrets. Never commit real keys. The tests, the script and the checks never print a key or a secret value.

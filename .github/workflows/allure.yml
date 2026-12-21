@@ -1,0 +1,150 @@
+# Allure report (called ONCE by ci.yml; Jenkins analogy: "generate HTML report" + "publish HTML report" in one shared pipeline).
+# Two jobs: `report` builds ONE Allure report from the raw results (Job Summary, artifact, PR comment with the link, NO secrets);
+# `publish` scans the built report, pushes it to the gh-pages branch as runs/<run_id>/ (newest 20 kept), then checks the URL answers.
+# The environment link is the clickable "button" on the run page (one per run, like a Jenkins build report link).
+# Whether the whole workflow runs (not cancelled, lab was ready, secret scan clean) is decided by the caller (ci.yml).
+name: Allure
+
+on:
+  workflow_call:   # no inputs: the results come from the artifact allure-results of the same run
+    # Only for the scan step of `publish` (the caller must pass them explicitly, no "secrets: inherit").
+    secrets:
+      AKEYLESS_ACCESS_ID:
+        required: false
+      AKEYLESS_ACCESS_KEY:
+        required: false
+      AKEYLESS_BUILDER_ACCESS_ID:
+        required: false
+      AKEYLESS_BUILDER_ACCESS_KEY:
+        required: false
+      POSTGRES_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ---- Job 1: build the report (no secrets) ----
+  report:
+    name: build report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write   # allure-action posts the PR comment
+      checks: write          # allure-action quality gate check
+    outputs:
+      url: ${{ steps.url.outputs.url }}   # the publish job reuses it (one place computes it)
+    steps:
+      - uses: actions/checkout@v7
+      # Where THIS run's report lives after publish (own folder per run); later steps use steps.url.outputs.url.
+      - name: Report URL
+        id: url
+        run: echo "url=$(./scripts/ci-report-url.sh)" >> "$GITHUB_OUTPUT"
+      # Node for the allure CLI (ci-allure.sh runs npm ci because node_modules is missing here).
+      # TODO: verify the allure CLI's minimum Node version on the first run
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playwright-ts/package-lock.json
+      # Restore the staged folder; the script skips a stage folder that is missing.
+      - name: Download raw results
+        uses: actions/download-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-21
+        with:
+          name: allure-results
+          path: allure-raw
+      # Writes playwright-ts/allure-report/ (index.html + summary.json; summary.json checked locally 2026-12-21).
+      - name: Build Allure report
+        run: ./scripts/ci-allure.sh
+        env:
+          ALLURE_ENV_DIR: ${{ github.workspace }}/allure-raw/env
+          ALLURE_UI_DIR: ${{ github.workspace }}/allure-raw/ui
+      - name: Upload Allure report
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: playwright-ts/allure-report/
+          retention-days: 7
+          if-no-files-found: warn
+      # Job Summary: link first, then the pass/fail table (script appends markdown to $GITHUB_STEP_SUMMARY).
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci-summary.sh
+        env:
+          SUMMARY_NOTE: "Allure report of this run: ${{ steps.url.outputs.url }} (NOT live yet: it works only after the publish job and the Pages deployment finish, about 1-2 minutes after the run; the last step of the publish job checks that it answers; artifact allure-report as backup; all runs: the site root)."
+      # Official Allure action: a PR comment (summary table + "full report" link) and a quality gate check.
+      # Reads summary.json from the report folder. Only on pull_request (needs a PR number).
+      - name: Allure PR comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true   # a failed comment / quality gate must not turn "report" red or block publish
+        uses: allure-framework/allure-action@v0.13.0   # pinned: the moving tag @v0 would hold write permissions
+        with:
+          report-directory: playwright-ts/allure-report
+          github-token: ${{ github.token }}
+          remote-href: ${{ steps.url.outputs.url }}
+
+  # ---- Job 2: scan the built report and publish it to gh-pages ----
+  publish:
+    name: publish report
+    needs: report
+    # Belt-and-braces: the caller already skips fork PRs (no secrets -> ready is not 'true').
+    # Not for fork PRs: their token is read-only (and they get no secrets, so the report would not have been built anyway).
+    # github.event is the caller's event, also visible inside a called workflow.
+    if: >-
+      ${{ !cancelled() && needs.report.result == 'success' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Writing to a branch with the job token is inferred from the docs, the first run proves it. continue-on-error on
+    # PRs keeps a refused push from turning the PR red (the tests are the merge gate, not the publish).
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    # Only this job may write to the repo (push to gh-pages).
+    permissions:
+      contents: write
+    # No concurrency group here: GitHub keeps only ONE waiting job per group, so a queued run's report would be lost.
+    # The script retries a rejected push (3 attempts, fresh clone) instead.
+    # A NEW environment name (auto-created, no protection rules). Its url is the clickable "button" on the run page,
+    # one per run. TODO: verify on the first run where exactly the link shows.
+    environment:
+      name: allure-report
+      url: ${{ needs.report.outputs.url }}
+    steps:
+      # Needed only for scripts/. persist-credentials: false = the token is not left in .git/config.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Link FIRST in this job's Job Summary (the later steps add nothing above it).
+      - name: Link in summary
+        env:
+          REPORT_URL: ${{ needs.report.outputs.url }}
+        run: echo "## [Open the Allure report of this run](${REPORT_URL})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download report
+        uses: actions/download-artifact@v7
+        with:
+          name: allure-report
+          path: site
+      # Last check before the report becomes PUBLIC: scan the built report (not only the raw results). The five
+      # secrets are given to this one step only (the caller passes them explicitly; the script never prints them).
+      # Chosen over scanning in the build job: it sits right before the only place data goes public, and `report`
+      # keeps needing no secrets. Fails closed: found = red job, nothing pushed.
+      - name: Secret scan (report)
+        run: ./scripts/ci-secret-scan.sh site
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      # All logic in one script: orphan gh-pages if missing, copy to runs/<run_id>/, keep newest 20, index, push.
+      - name: Publish to gh-pages
+        run: ./scripts/ci-pages-publish.sh site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+      # Last step: the link is posted (PR comment, summary) BEFORE the push and the Pages deploy, which takes 30-90 s.
+      # Polls the URL until it answers 200 (up to 300 s, fits the 10 min job timeout); red step if it never does.
+      - name: Check report URL
+        run: ./scripts/ci-check-report-url.sh
+        env:
+          REPORT_URL: ${{ needs.report.outputs.url }}

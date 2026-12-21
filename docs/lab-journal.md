@@ -472,3 +472,13 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Deleted: `auth/login.setup.ts`, `auth/paths.ts`, `tests/logout.spec.ts`.
 - Result: 3 tests pass in the container (about 8 s). CI run: pending.
 - Planned, not written: B8-1.3, B8-1.4, navigation, items + static secret, gateway.
+
+## 2026-12-21 - B16-ci-split: CI restructured into two functions and one Allure workflow
+- Branch `akeyless/B16-ci-split` (worktree `/home/ubuntu/Akeyless-ci-split`), not committed. The old journal lines B10.12/B10.14 stay as history.
+- Why: the user asked to treat CI as two functions (build the environment, run the tests) called by one main file, and to merge the two Allure workflows into one.
+- Done: `ci.yml` is a short main on one runner calling two composite actions. `.github/actions/env` = guard, lab up, CLI install, lab down (down uploads lab logs on failure via input `job-status`). `.github/actions/tests` = pytest `checks/`, UI tests, nested evidence (stage raw Allure, secret scan, uploads); it always ends green and exposes outputs incl. new `failed`. A plain step "Fail when tests failed" in `ci.yml` turns the job red, so `clean` stays available after failed tests; Environment down is `always()` once checkout succeeded.
+- Scripts: new `scripts/ci-env-up.sh` (guard + `.env` + lab up), changed `scripts/ci-lab-down.sh`.
+- Allure: the two workflows are now ONE reusable `.github/workflows/allure.yml`: job `report` (no secrets; `pull-requests` + `checks` write) and job `publish` (`contents: write`, environment `allure-report`; the 5 secrets only in the scan step; fork-PR check inside). Called once by job `allure` in `ci.yml` (condition ready and clean; explicit 5 secrets, no `secrets: inherit`).
+- Verified locally: actionlint 1.7.12 no findings; YAML parse of 3 workflows and 4 actions; `bash -n` on the CI scripts; `env -i` dry run of `ci-env-up.sh` (SKIPPED, exit 0; PR event: exit 1 with an error) and `ci-lab-down.sh` (exit 0, no docker).
+- Not verified: any real GitHub run (result pending); `checks/test_lab.py` not run (needs the live lab); shellcheck not installed; `test_cli_installed` fails in the worktree only because `.tools/bin/akeyless` is not installed there.
+- Open TODO: on the first red run verify that the job is red, that `allure` still runs when `clean` is true, and that the lab logs are uploaded.

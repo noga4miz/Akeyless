@@ -1,23 +1,49 @@
-# Local composite action = the UI TESTS part of CI (Jenkins analogy: a shared-library step).
-# Needs the lab from the "env" action (same runner, already up). Playwright runs in its container on the lab network.
-# The secrets context does not exist here, so the caller passes the two test-login values as inputs.
+# FUNCTION 2 of CI = run the tests (Jenkins analogy: a shared-library step "runTests").
+# Needs the lab from the "env" action (same runner, already up). It runs, in this order:
+#   1) the pytest environment checks, 2) the Playwright UI tests (in the compose container on the lab network),
+#   3) the evidence: secret scan + artifact uploads (the evidence action, nested).
+# A failed check does NOT skip the UI tests, and failed tests do NOT skip the evidence: the steps use
+# continue-on-error. This action itself always ends green (so its outputs are surely exposed to the caller);
+# the output `failed` tells the caller to turn a recorded failure into a red result (step after this action).
+# No inputs and no secrets: the scripts read the test login from the .env that "env up" wrote.
+# Least privilege: the builder key is in that .env, so docker compose can read it (it already must, for "up"),
+# but it is not put in this action's environment; the container only gets the variables docker-compose.yml names.
 name: tests
-description: Playwright UI tests in the compose container
+description: Environment checks + Playwright UI tests + evidence
 
-inputs:
-  akeyless-access-id:
-    required: true
-  akeyless-access-key:
-    required: true
+outputs:
+  clean:
+    description: 'true = the secret scan found no secret value in the results (report/publish need it)'
+    value: ${{ steps.evidence.outputs.clean }}
+
+  failed:
+    description: 'true = the environment checks or the UI tests failed (the caller must then fail the job)'
+    value: ${{ steps.checks.outcome == 'failure' || steps.ui.outcome == 'failure' }}
 
 runs:
   using: composite
   steps:
-    # The script sets HOST_UID/GID and runs docker compose.
-    # Only the tests' own login is in env; compose reads the rest from ../.env. The builder key is not here.
-    - name: UI tests
+    # pytest checks: creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected.
+    - name: Environment checks
+      id: checks
+      continue-on-error: true   # outcome stays 'failure', the job is turned red by the last step
       shell: bash
-      env:
-        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
-        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
+      run: ./scripts/ci-checks.sh
+
+    # The script sets HOST_UID/GID and runs docker compose (compose reads ../.env).
+    - name: UI tests
+      id: ui
+      continue-on-error: true
+      shell: bash
       run: ./scripts/ci-tests.sh
+
+    # Stage raw Allure results, secret scan, uploads (screenshots always; report + traces on failure only;
+    # raw results for the report job). `failed` is computed here because an action cannot see the job status.
+    - name: Evidence (results)
+      id: evidence
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/evidence
+      with:
+        step: results
+        failed: ${{ steps.checks.outcome == 'failure' || steps.ui.outcome == 'failure' }}
+
