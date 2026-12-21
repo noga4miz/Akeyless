@@ -123,5 +123,39 @@
       "exitCode": 1,
       "outputContains": "404 Not Found, Error: NotFound"
     }
+  ],
+  "permissions": [
+    {
+      "id": "B19.6-1",
+      "title": "the reader cannot create a Static Secret (401 UnauthorizedAccess)",
+      "area": "Permissions",
+      "story": "CLI reader is read-only",
+      "kind": "Negative",
+      "profile": "reader",
+      "exitCode": 1,
+      "outputContains": "401 Unauthorized, Error: UnauthorizedAccess",
+      "args": [
+        "create-secret",
+        "--name",
+        "{folder}PlaywrightSecret_{ts}",
+        "--value",
+        "fake-value-1"
+      ]
+    },
+    {
+      "id": "B19.6-2",
+      "title": "the reader cannot delete an item (401 UnauthorizedAccess)",
+      "area": "Permissions",
+      "story": "CLI reader is read-only",
+      "kind": "Negative",
+      "profile": "reader",
+      "exitCode": 1,
+      "outputContains": "401 Unauthorized, Error: UnauthorizedAccess",
+      "args": [
+        "delete-item",
+        "--name",
+        "{folder}PlaywrightSecret_{ts}"
+      ]
+    }
   ]
 }

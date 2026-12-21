@@ -21,8 +21,8 @@ export type CliCase = {
 
 const fill = (text: string, ts: number) => text.replaceAll('{folder}', TEST_FOLDER).replaceAll('{ts}', String(ts));
 
-export async function runCase(c: CliCase) {
-  const ts = Date.now();
+// ts: the number for {ts}; a test that must clean up afterwards passes its own, so it knows the names that were used.
+export async function runCase(c: CliCase, ts = Date.now()) {
   const expected = [
     `exit code ${c.exitCode}`,
     c.outputContains && `text: ${fill(c.outputContains, ts)}`,
