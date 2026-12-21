@@ -142,6 +142,13 @@ export class ItemsPage {
     });
   }
 
+  // The whole create flow of B8.2 (shared by every test that needs a fresh secret): form, fill, Finish, item page.
+  async createAndShowStaticSecret(name: string, location: string, value: string) {
+    await this.openStaticSecretForm();
+    await this.createStaticSecret(name, location, value);
+    await this.expectItemPageShown(name);
+  }
+
   async expectItemPageShown(name: string) {
     await step(this.page, `Check the page of the new item "${name}" is shown`, async () => {
       await expect(this.page).toHaveURL(/\/console\/items\/item\/\d+$/);
