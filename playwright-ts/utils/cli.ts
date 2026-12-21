@@ -89,6 +89,16 @@ export function runCli(args: string[], profile?: string): CliResult {
   return { code: r.status ?? 1, stdout: (r.stdout ?? '').trim(), stderr: (r.stderr ?? '').trim() };
 }
 
+// Parses the stdout of a command that prints JSON (for example "auth"). The error text is fixed on purpose: the
+// built-in SyntaxError message quotes a piece of the input, and the input may hold a token.
+export function parseJson(text: string): Record<string, unknown> {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('the CLI output is not valid JSON (output not shown: it may hold a secret)');
+  }
+}
+
 // Commands whose output IS a secret value: only the length is ever shown (same list idea as VALUE_COMMANDS in checks/cli_helper.py).
 const VALUE_COMMANDS = ['get-secret-value', 'get-dynamic-secret-value', 'get-value'];
 

@@ -117,6 +117,8 @@ services:
       AKEYLESS_BUILDER_ACCESS_KEY: ${AKEYLESS_BUILDER_ACCESS_KEY:-}
       # B19.8: GitHub sets CI=true on the runner; passing it makes the CLI tests FAIL (not skip) when the CLI or a key is missing.
       CI: ${CI:-}
+      # B19.9a: optional Akeyless folder for the test secrets (not a secret); empty keeps the default in playwright-ts/utils/test-folder.ts.
+      AKEYLESS_TEST_FOLDER: ${AKEYLESS_TEST_FOLDER:-}
       # Optional test file filter (set by scripts/ci-tests.sh for the login smoke run); empty = all tests.
       PW_ARGS: ${PW_ARGS:-}
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
