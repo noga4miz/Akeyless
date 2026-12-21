@@ -42,6 +42,18 @@ export class ConsolePage {
     await this.page.goto('about:blank');
   }
 
+  // Whole Sign Out action. If a step fails with the menu open, the failure snapshot would contain the Access ID,
+  // so the page is left first (see leaveAvatarMenuPage), then the error is rethrown.
+  async signOutViaAvatarMenu() {
+    try {
+      await this.openAvatarMenu();
+      await this.signOut();
+    } catch (error) {
+      await this.leaveAvatarMenuPage();
+      throw error;
+    }
+  }
+
   async signOut() {
     await step(this.page, 'Click Sign Out in the avatar menu', async () => {
       await loc(this.page, 'console.signOut').click();

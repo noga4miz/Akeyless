@@ -1,0 +1,11 @@
+{
+  "_comment": "Expected result per test id and per user (project). 'pass' = the test must succeed; 'denied' = the user must be refused (the test asserts the refusal, it is NOT skipped); 'skip' = not applicable for this user, with a reason. User names are the keys of data/akeyless-users.json in the repo root. Read only by utils/users.ts (expectedResult). A test id missing here is an error, so every new test must be listed.",
+  "B8-1.1": {
+    "restricted": { "result": "pass" },
+    "builder": { "result": "pass" }
+  },
+  "B8-1.5": {
+    "restricted": { "result": "pass" },
+    "builder": { "result": "pass" }
+  }
+}

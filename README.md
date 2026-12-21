@@ -10,7 +10,7 @@ Everything here is written in English. Real credentials are never in this repo (
 |---|---|---|
 | `docker/` | `docker-compose.yml`: Akeyless Gateway (task 3), Postgres (task 4), and the Playwright test container (profile `tests`). `docker/db/` has the DB seed and notes. | `docker/README.md` |
 | `dynamic-secret/` | `fetch_secret.py`: logs in with an API Key and fetches a static or a dynamic secret (task 4, script part). Prints no secret values. | `dynamic-secret/README.md` |
-| `playwright-ts/` | Playwright UI tests for the Gateway console (task 5). Today: login setup + one smoke test. | `playwright-ts/README.md` |
+| `playwright-ts/` | Playwright UI tests for the Gateway console (task 5). Today: login + logout (per user) and a wrong-key test. | `playwright-ts/README.md` |
 | `checks/` | `pytest` lab checks for the whole lab (Gateway, DB, CLI, script, repo hygiene). | `checks/README.md` |
 | `data/akeyless-users.json` | The two test users (API Key + Access Role) and a permission matrix. Names of env variables only, never values. | section "Test users" below |
 | `docs/lab-journal.md` | Dated log: what was done, commands, versions, results, hurdles, decisions, what is not verified. | the journal |
@@ -68,13 +68,12 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 
 ## Authentication of the UI tests, and its limits
 - The tests log in to the Gateway console with an **API Key** on the **Access Key** tab (Access ID + Access Key from `.env` or from CI secrets). An API Key has no 2FA, so the login can be automated and can run in CI.
-- The setup project (`playwright-ts/auth/login.setup.ts`) logs in once and saves the session in `playwright-ts/auth/state.json` (generated, git-ignored). The other tests reuse it.
+- There is no saved login state (B16): every UI test logs in by itself with the key of its user (one Playwright project per user, `restricted` and `builder`), because Sign Out ends the token on the server.
 - Limits:
   - The Email tab (email + password) fails for an API Key; do not use it.
   - The session expires, so every run logs in again.
-  - A saved session is tied to the origin: one saved in the container (`gateway:8000`) does not work on the host (`127.0.0.1:8000`).
-  - The setup project records no trace, screenshot or video, because it types the key. Its step pictures mask both credential fields.
-  - A missing or empty `AKEYLESS_ACCESS_ID` / `AKEYLESS_ACCESS_KEY` makes the setup fail with a clear message (an open decision: fail or skip).
+  - The per-user tests record no automatic trace or screenshot, because they type the key; their step pictures mask the credential fields.
+  - A missing or empty key variable of a user fails the test with a message naming the variable (an open decision: fail or skip).
 - **Open decision (for the user):** the assignment text says "SaaS console" (console.akeyless.io). Our tests run against the local **Gateway console** (`http://127.0.0.1:8000/console`, Gateway 5.9.0). `BASE_URL` is a parameter, so it can change. Whether console.akeyless.io accepts API-key login: TODO: verify. GitHub OIDC login is the other method the assignment names; it was not used.
 
 ## Status against the assignment (2026-12-20)

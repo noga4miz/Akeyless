@@ -1,24 +1,23 @@
 import { test as base } from '@playwright/test';
-import * as allure from 'allure-js-commons';
 import { ConsolePage } from '../pages/ConsolePage';
 import { LoginPage } from '../pages/LoginPage';
+import { credentialsOf, UserName } from '../utils/users';
 
 // Our own "test": same as Playwright's, plus fixtures (like conftest.py).
-// The setup project (login) does not use this file, so it only reports steps and status.
+// `userName` is an option set per project in playwright.config.ts (one project per user), like a parametrized fixture.
 
 export const test = base.extend<{
-  stageLabel: void;
+  userName: UserName;
+  account: { userName: UserName; accessId: string; accessKey: string };
   loginPage: LoginPage;
   consolePage: ConsolePage;
 }>({
-  // Autouse: puts every UI test under the stage "2. UI" in the unified Allure report.
-  stageLabel: [
-    async ({}, use) => {
-      await allure.parentSuite('2. UI');
-      await use();
-    },
-    { auto: true },
-  ],
+  userName: ['', { option: true }],
+
+  // The credentials of the project's user, read from the environment when a test asks for them.
+  account: async ({ userName }, use) => {
+    await use({ userName, ...credentialsOf(userName) });
+  },
 
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));

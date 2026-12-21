@@ -97,17 +97,22 @@ services:
       - ../playwright-ts:/work
       # B10.15: the Akeyless CLI and its profiles, installed on the host by scripts/install-akeyless-cli.sh (read-only here).
       - ../.tools:/opt/tools:ro
+      # B16: the user list (names of env variables only, no keys). The tests read it as ../data from /work, i.e. /data.
+      - ../data:/data:ro
     environment:
       HOME: /tmp                          # npm needs a writable home for its cache
       # The CLI must not ask questions (for example "move the binary?"); no TTY in CI.
       AKEYLESS_CLI_NON_INTERACTIVE: "true"
       # Inside a container 127.0.0.1 is the container itself: reach the gateway by its service name.
       BASE_URL: http://gateway:8000
-      # Only the two values the login needs (from ../.env or CI secrets), not the whole .env.
+      # Only the login values of the two test users (from ../.env or CI secrets), not the whole .env.
       # No ":?" guard here: compose reads the whole file, so it would break "up -d" without the tests profile.
-      # An empty value is fine: playwright-ts/auth/login.setup.ts fails with a clear error naming the variable.
+      # An empty value is fine: playwright-ts/utils/users.ts fails the test with a clear error naming the variable.
       AKEYLESS_ACCESS_ID: ${AKEYLESS_ACCESS_ID:-}
       AKEYLESS_ACCESS_KEY: ${AKEYLESS_ACCESS_KEY:-}
+      # B16: the second user ("builder"), same variable names as data/akeyless-users.json.
+      AKEYLESS_BUILDER_ACCESS_ID: ${AKEYLESS_BUILDER_ACCESS_ID:-}
+      AKEYLESS_BUILDER_ACCESS_KEY: ${AKEYLESS_BUILDER_ACCESS_KEY:-}
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
     # Before the tests: put the CLI on PATH and copy the mounted profiles to where the CLI looks for them
     # (the home folder of the container user, taken from the passwd entry; the CLI ignores $HOME).

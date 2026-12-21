@@ -5,12 +5,15 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 ## Layout
 | Path | Purpose |
 |---|---|
-| `auth/login.setup.ts` | Setup project: logs in with the Access Key and saves `auth/state.json` (git-ignored) |
+| `data/expected-by-user.json` | Expected result per test id and user: pass / denied / skip |
+| `data/invalid-credentials.json` | FAKE values for the wrong-key test |
+| `utils/users.ts` | Reads users (names of env variables) from `../data/akeyless-users.json` and the expected results |
+| `utils/allure-meta.ts` | Allure fields and the report tree (2. UI > area > group), set centrally |
 | `pages/LoginPage.ts` | Page object for the login page |
 | `locators/locators.json` | All locators in one file |
 | `utils/locators.ts` | `loc()` helper that reads the locators |
-| `tests/login.spec.ts` | B8-1.1 saved session opens the home page, B8-1.2 wrong key is rejected |
-| `tests/logout.spec.ts` | B8-1.5 Sign Out |
+| `tests/login.spec.ts` | Functional, once per user (project `restricted`, `builder`): B8-1.1 + B8-1.5 login, session persists, Sign Out (one E2E test) |
+| `tests/login-negative.spec.ts` | Negative, once (project `negative`): B8-1.2 wrong key is refused |
 | `docs/ui-map.md` (in `playwright-ts/`) | Map of the console UI (pages, locators, notes) |
 
 ## Run on the host
@@ -29,23 +32,17 @@ docker compose --env-file ../.env --profile tests run --rm playwright
 ```
 
 ## Environment variables
-- `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY`: from the repo-root `.env` (git-ignored). Never commit or print them.
+- `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (user `restricted`) and `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (user `builder`): from the repo-root `.env` (git-ignored). The names come from `../data/akeyless-users.json`. Never commit or print them.
 - `BASE_URL`: default `http://127.0.0.1:8000`; in the container `http://gateway:8000`.
 
 ## Auth notes and limits
 - Login uses the **Access Key** tab (API key), so there is no 2FA and it can run in CI.
 - The Email tab fails; do not use it.
-- The session expires, so each run logs in again.
-- The saved state is tied to the origin. A state saved in the container (`gateway:8000`) does not work on the host (`127.0.0.1:8000`); each run logs in again.
-- Trace and screenshot are off in the setup project, so the typed key is never recorded.
+- There is no saved login state: Sign Out ends the token on the server, so every test logs in by itself. If a later area (items, gateway) needs a logged-in start, add one setup project per user then.
+- Trace and screenshot are off in the user projects, so the typed key and the Access ID in the avatar menu are never recorded.
+- Adding a test: add its id to `data/expected-by-user.json` for every user, call `expectedResult(id, account.userName)` and `describeTest(...)`. A permission check uses `denied`, not `skip`.
 
 ## Screenshots (test evidence)
-- Every test (except login setup) saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
+- Every test of the `negative` project saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
 - Video is off (screenshots take less space).
-- The login setup (`auth/login.setup.ts`) has automatic trace, screenshot and video off, because it types the Access Key.
-- Instead, the setup takes 4 per-step pictures with `evidence()` (`utils/evidence.ts`), saved in `docs/evidence/`:
-  - `b7-step1-login-page.png`
-  - `b7-step2-access-key-tab.png`
-  - `b7-step3-fields-masked.png`
-  - `b7-step4-home.png`
-- The Access ID and Access Key fields are masked in these pictures, so no key is visible.
+- The per-user tests have automatic trace, screenshot and video off, because they type the Access Key; they take masked step pictures with `evidence()` (`utils/evidence.ts`) instead.

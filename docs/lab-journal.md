@@ -162,6 +162,8 @@ CLI help screens (full text) are saved in `docs/evidence/cli-help.md` as referen
 
 ## 2026-12-20 - B7: UI login test in a container (branch `akeyless/B7-ui-login-container`)
 
+> HISTORICAL: the setup project, `auth/login.setup.ts`, `auth/paths.ts` and the saved login state described in the B7/B8 entries below were removed in B16 (see the 2026-12-21 B16 entry at the end of this journal).
+
 **What was done**
 - New Playwright project in `playwright-ts/`: one setup project that logs in to the Gateway console with the Access Key and one smoke test.
 - `@playwright/test` is pinned to `1.66.1` (exact, no `^`) because the Docker image tag must match the library. The image `mcr.microsoft.com/playwright:v1.66.1-noble` was verified to exist with `docker manifest inspect`.
@@ -460,3 +462,13 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Files: `tests/login.spec.ts`, `tests/logout.spec.ts`, `pages/ConsolePage.ts`, `utils/allure-meta.ts`, `utils/steps.ts`, UI map `playwright-ts/docs/ui-map.md`.
 - Finding: Sign Out ends the token on the server (not only in the browser).
 - Status: 3 tests written and reviewed (PASS). CI run pending (not verified). Merge needs the user's approval.
+
+## 2026-12-21 - B16: test structure per user (branch `akeyless/B16-test-structure`, not committed)
+- Projects: one project per user (`restricted`, `builder`, read from `playwright-ts/data/akeyless-users.json`), each running one E2E login+logout test with 4 `test.step` (covers B8-1.1 and B8-1.5). A `negative` project runs the wrong-key test B8-1.2 (fake values in `playwright-ts/data/invalid-credentials.json`).
+- Expected result per user: `playwright-ts/data/expected-by-user.json`, read by `expectedResult()` in `utils/users.ts` (values pass / denied / skip). Today all are `pass`.
+- Allure tree `2. UI > Login > Functional: user X / Negative` is set centrally in `describeTest`.
+- Decision: no saved storageState and no setup projects, because Sign Out revokes the token on the server; every test does a fresh login. A setup is added back when the items tests need it.
+- Docker: `docker/docker-compose.yml` gets `AKEYLESS_BUILDER_ACCESS_ID` / `AKEYLESS_BUILDER_ACCESS_KEY` and a read-only mount `../data:/data`.
+- Deleted: `auth/login.setup.ts`, `auth/paths.ts`, `tests/logout.spec.ts`.
+- Result: 3 tests pass in the container (about 8 s). CI run: pending.
+- Planned, not written: B8-1.3, B8-1.4, navigation, items + static secret, gateway.
