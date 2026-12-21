@@ -1,16 +1,22 @@
 # The single CI workflow (Jenkins analogy: one Jenkinsfile with several stages = jobs).
 name: CI
 
-# Trigger: manual only (the "Run workflow" button in the Actions tab).
-# No push / pull_request / schedule: the repo is public and the later job uses real secrets.
+# Triggers:
+#  - workflow_dispatch: the "Run workflow" button in the Actions tab (only works once the file is on main).
+#  - pull_request to main: runs on the PR from the task branch BEFORE the merge (the merge gate).
+#    Never pull_request_target (it would give secrets to PR code). The repo is public: PRs from forks get
+#    NO secrets, so the guard below makes the main job FAIL (red) there instead of a false green.
+# No push / schedule.
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 
 # The default token may only read the repo (least privilege).
 permissions:
   contents: read
 
-# Only one run at a time per branch; a new manual run cancels the older one.
+# Only one run at a time per branch/PR; a new run cancels the older one.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -51,7 +57,8 @@ jobs:
       # Secrets are given per step (least privilege), not job-wide: checkout, setup-python and pytest never see them.
       # No YAML anchors (not reliably supported by GitHub), so the guard and Lab up repeat the same block.
       # Guard: secrets cannot be used in `if:`, so the script checks them and sets steps.guard.outputs.ready.
-      # Missing value -> notice "SKIPPED (not passed)", job stays green, every step below is skipped.
+      # Missing value -> every step below is skipped, and: manual run = notice "SKIPPED (not passed)", job green;
+      # pull_request = this step fails with ::error:: (red), so a merge is never allowed on tests that did not run.
       - id: guard
         run: >-
           ./scripts/ci-guard.sh AKEYLESS_ACCESS_ID AKEYLESS_ACCESS_KEY AKEYLESS_BUILDER_ACCESS_ID
