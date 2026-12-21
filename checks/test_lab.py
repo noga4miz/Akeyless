@@ -62,7 +62,10 @@ def test_playwright_container_matches_package_version():
     """B7: the image tag must equal the @playwright/test version, and the service must sit in profile 'tests'."""
     compose = (ROOT / "docker/docker-compose.yml").read_text()
     version = json.loads((ROOT / "playwright-ts/package.json").read_text())["devDependencies"]["@playwright/test"]
-    assert f"mcr.microsoft.com/playwright:v{version}-" in compose
+    # B15: the image is built from docker/Dockerfile.tests, so the official tag is in its FROM line
+    dockerfile = (ROOT / "docker/Dockerfile.tests").read_text()
+    assert f"FROM mcr.microsoft.com/playwright:v{version}-" in dockerfile
+    assert f"akeyless-lab-playwright:v{version}-" in compose
     # "config --services" only lists service names (no values, no containers started)
     code, out = run(["docker", "compose", "-f", "docker/docker-compose.yml", "--env-file", ".env",
                      "--profile", "tests", "config", "--services"])
