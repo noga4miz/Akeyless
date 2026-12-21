@@ -5,11 +5,16 @@
 # A failed check does NOT skip the UI tests, and failed tests do NOT skip the evidence: the steps use
 # continue-on-error. This action itself always ends green (so its outputs are surely exposed to the caller);
 # the output `failed` tells the caller to turn a recorded failure into a red result (step after this action).
-# No inputs and no secrets: the scripts read the test login from the .env that "env up" wrote.
+# Only input: scope (all | login). No secrets: the scripts read the test login from the .env that "env up" wrote.
 # Least privilege: the builder key is in that .env, so docker compose can read it (it already must, for "up"),
 # but it is not put in this action's environment; the container only gets the variables docker-compose.yml names.
 name: tests
 description: Environment checks + Playwright UI tests + evidence
+
+inputs:
+  scope:
+    description: 'all = every UI test, login = only the login smoke test'
+    default: all
 
 outputs:
   clean:
@@ -35,6 +40,8 @@ runs:
       id: ui
       continue-on-error: true
       shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
       run: ./scripts/ci-tests.sh
 
     # Stage raw Allure results, secret scan, uploads (screenshots always; report + traces on failure only;

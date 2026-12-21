@@ -113,6 +113,8 @@ services:
       # B16: the second user ("builder"), same variable names as data/akeyless-users.json.
       AKEYLESS_BUILDER_ACCESS_ID: ${AKEYLESS_BUILDER_ACCESS_ID:-}
       AKEYLESS_BUILDER_ACCESS_KEY: ${AKEYLESS_BUILDER_ACCESS_KEY:-}
+      # Optional test file filter (set by scripts/ci-tests.sh for the login smoke run); empty = all tests.
+      PW_ARGS: ${PW_ARGS:-}
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
     # Before the tests: put the CLI on PATH and copy the mounted profiles to where the CLI looks for them
     # (the home folder of the container user, taken from the passwd entry; the CLI ignores $HOME).
@@ -136,7 +138,8 @@ services:
         else
           echo "WARN: /opt/tools/profiles is missing; no CLI profiles"
         fi
-        npm ci --no-audit --no-fund && npx playwright test
+        # $$PW_ARGS is unquoted on purpose: it holds one path, and word splitting turns it into separate arguments (empty = all tests)
+        npm ci --no-audit --no-fund && npx playwright test $$PW_ARGS
     depends_on:
       - gateway
     networks:

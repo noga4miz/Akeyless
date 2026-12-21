@@ -56,6 +56,7 @@ check_python() {
   PYTHONPYCACHEPREFIX="$(mktemp -d)" python3 -m py_compile checks/*.py dynamic-secret/*.py scripts/*.py
 }
 
+step "ci-scope self-test"        bash scripts/ci-scope-selftest.sh
 step "workflow YAML parses"      check_yaml
 step "docker compose config"     check_compose
 step "TypeScript typecheck"      check_typescript

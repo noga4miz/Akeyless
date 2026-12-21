@@ -1,0 +1,35 @@
+# Local composite action = decide WHICH UI tests run (all | login | none). Topic: test selection.
+# The rules live in scripts/ci-scope.sh (also runnable locally). Needs the repo checked out first.
+name: scope
+description: Choose the test scope from the changed files
+
+inputs:
+  scope-input:
+    description: 'manual run choice: all or smart (empty on other events)'
+    default: all
+  github-token:
+    description: 'read-only token for listing the changed files through the GitHub API'
+    required: true
+
+outputs:
+  scope:
+    description: 'all, login or none'
+    value: ${{ steps.scope.outputs.scope }}
+  reason:
+    description: 'one line telling why'
+    value: ${{ steps.scope.outputs.reason }}
+
+runs:
+  using: composite
+  steps:
+    - name: Decide scope
+      id: scope
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SCOPE_INPUT: ${{ inputs.scope-input }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: ./scripts/ci-scope.sh
