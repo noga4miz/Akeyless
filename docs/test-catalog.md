@@ -18,8 +18,8 @@ Allure tree (set centrally in `playwright-ts/utils/allure-meta.ts`):
 ```
 2. UI
   Login
-    Functional: user restricted   B8-1.1 + B8-1.5 E2E
-    Functional: user builder      B8-1.1 + B8-1.5 E2E
+    Functional: user restricted   B8-1.1 + B8-1.5 login flow
+    Functional: user builder      B8-1.1 + B8-1.5 login flow
     Negative                      B8-1.2 wrong key (once)
 ```
 
@@ -27,7 +27,7 @@ Expected result per test and user: `playwright-ts/data/expected-by-user.json` (`
 
 Last result: 2026-12-21, container, 3 passed (2 users + 1 negative), about 8 s, exit 0, twice. CI time: one more login per run (two users), a few seconds.
 
-## 1. B8-1.1 + B8-1.5 login, session persists, Sign Out (E2E), per user
+## 1. B8-1.1 + B8-1.5 login, session persists, Sign Out (login flow), per user
 
 - File: `playwright-ts/tests/login.spec.ts` (one test, four `test.step`s): login; session persists after a new page load (B8-1.1); Sign Out returns to the login page; `/console/home` by URL shows the login page (B8-1.5).
 - Automatic screenshot and trace are off for the user projects (the key is typed, the avatar menu shows the Access ID); masked step pictures are kept.
@@ -35,6 +35,11 @@ Last result: 2026-12-21, container, 3 passed (2 users + 1 negative), about 8 s, 
 ## 2. B8-1.2 login: wrong key is rejected (negative, once)
 
 - File: `playwright-ts/tests/login-negative.spec.ts`. A well-formed unknown Access ID with a wrong key (fake values from `data/invalid-credentials.json`) must not start a session: the login page stays and shows "Authentication failed.".
+
+## 3. E2E-1 create, verify in UI and CLI, delete, verify gone (builder only)
+
+- File: `playwright-ts/tests/e2e.spec.ts` (project `e2e`, Allure stage `4. E2E`). The assignment flow in one test: create a Static Secret in the console with a fake value (Finish), check the list row and location, read the value with the CLI (`get-secret-value`, compared in code and shown masked), delete it in the UI, then check it is gone in the CLI (exit code not 0) and in the UI list. The fixture deletes it in the teardown if a step fails. Skipped when the CLI or the builder profile is missing.
+- The restricted user is skipped (it must not create; refusal is B8.4-1). Expectation: `data/expected-by-user.json` (`E2E-1`).
 
 ## Planned only (not written)
 

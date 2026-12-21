@@ -74,10 +74,10 @@
       "result": "pass"
     }
   },
-  "B8.3-1": {
+  "E2E-1": {
     "restricted": {
       "result": "skip",
-      "reason": "the restricted user must not create items; the refusal is tested in B8.4"
+      "reason": "the restricted user must not create items; the e2e project runs the builder only"
     },
     "builder": {
       "result": "pass"

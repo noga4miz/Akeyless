@@ -8,10 +8,17 @@ import * as allure from 'allure-js-commons';
 //   2. UI > Login > Functional: user builder
 //   2. UI > Login > Negative                      (wrong key, runs once)
 // parentSuite = the stage, suite = the area (feature), subSuite = group (+ user).
+// Report tree names per stage.
+const STAGES = {
+  UI: { parentSuite: '2. UI', epic: 'Akeyless Gateway console' },
+  CLI: { parentSuite: '3. CLI', epic: 'Akeyless CLI' },
+  E2E: { parentSuite: '4. E2E', epic: 'Akeyless end-to-end' },
+};
+
 export async function describeTest(meta: {
   ids: string[]; // the test ids, for example ['B8-1.1', 'B8-1.5'] (shown as tags in the report)
   description: string;
-  stage?: 'UI' | 'CLI'; // which report stage; default UI
+  stage?: 'UI' | 'CLI' | 'E2E'; // which report stage; default UI
   area: string; // 'Login'; later 'Navigation', 'Items', 'Gateway'
   kind: 'Functional' | 'Negative';
   story: string;
@@ -21,10 +28,10 @@ export async function describeTest(meta: {
 }) {
   for (const id of meta.ids) await allure.tag(id);
   await allure.description(meta.description);
-  await allure.parentSuite(meta.stage === 'CLI' ? '3. CLI' : '2. UI');
+  await allure.parentSuite(STAGES[meta.stage ?? 'UI'].parentSuite);
   await allure.suite(meta.area);
   await allure.subSuite(meta.user ? `${meta.kind}: user ${meta.user}` : meta.kind);
-  await allure.epic(meta.stage === 'CLI' ? 'Akeyless CLI' : 'Akeyless Gateway console');
+  await allure.epic(STAGES[meta.stage ?? 'UI'].epic);
   await allure.feature(meta.area);
   await allure.story(meta.story);
   await allure.severity(meta.severity ?? 'normal');
