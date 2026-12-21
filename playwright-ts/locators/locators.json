@@ -1,11 +1,52 @@
 {
   "login": {
-    "accessKeyTab": { "by": "role", "role": "tab", "name": "Access Key" },
-    "accessId":     { "by": "role", "role": "textbox", "name": "Access ID" },
-    "accessKey":    { "by": "role", "role": "textbox", "name": "Access Key" },
-    "signIn":       { "by": "role", "role": "button", "name": "Sign in" }
+    "accessKeyTab": {
+      "by": "role",
+      "role": "tab",
+      "name": "Access Key"
+    },
+    "accessId": {
+      "by": "role",
+      "role": "textbox",
+      "name": "Access ID"
+    },
+    "accessKey": {
+      "by": "role",
+      "role": "textbox",
+      "name": "Access Key"
+    },
+    "signIn": {
+      "by": "role",
+      "role": "button",
+      "name": "Sign in"
+    },
+    "message": {
+      "by": "text",
+      "text": "{text}",
+      "exact": true
+    }
   },
   "nav": {
-    "items": { "by": "role", "role": "link", "name": "Items", "exact": true }
+    "items": {
+      "by": "role",
+      "role": "link",
+      "name": "Items",
+      "exact": true
+    }
+  },
+  "console": {
+    "avatarButton": {
+      "by": "css",
+      "selector": "[data-test=\"appAccountBtn\"] button"
+    },
+    "avatarMenuId": {
+      "by": "css",
+      "selector": "p:text-matches(\"^[pt]-[a-z0-9]{6,}$\", \"i\")"
+    },
+    "signOut": {
+      "by": "text",
+      "text": "Sign Out",
+      "exact": true
+    }
   }
 }

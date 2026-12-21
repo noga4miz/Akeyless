@@ -23,16 +23,27 @@ Last result: 2026-12-20, in the container: 2 passed (setup + chromium), exit 0. 
 - Trace is OFF in this project, because a trace would record the typed key. Video is off.
 - Result: passed (2026-12-20, container).
 
-## 2. Smoke: saved session opens the console home page
+## 2. B8-1.1 login: saved session opens the console home page
 
-- File: `playwright-ts/tests/login.spec.ts`, test "saved session opens the console home page".
+- File: `playwright-ts/tests/login.spec.ts` (this was the old test "saved session opens the console home page").
 - Assertions: the same three as above.
-- Steps with screenshots:
-  1. Open the console home page with the saved session
-  2. Check we are logged in
-  - step 1 waits for the nav Items link to be visible before the screenshot (the console is a single-page app).
-  - plus the automatic end-of-test screenshot (`screenshot: 'on'`).
-- Result: passed (2026-12-20, container).
+- Result: passed earlier (2026-12-20, container); the renamed version is written and reviewed (PASS), CI run pending.
+
+## 3. B8-1.2 login: wrong key is rejected (negative)
+
+- File: `playwright-ts/tests/login.spec.ts`. A well-formed unknown Access ID with a wrong key (fake values only) must not start a session: the login page stays and shows "Authentication failed.".
+- Result: written and reviewed (PASS), CI run pending.
+
+## 4. B8-1.5 Sign Out
+
+- File: `playwright-ts/tests/logout.spec.ts`. After Sign Out, `/console/home` returns to the login page.
+- Finding: Sign Out ends the token on the server, so the saved session is no longer valid afterwards.
+- Result: written and reviewed (PASS), CI run pending.
+
+## Planned only (not written)
+
+- B8-1.3 empty fields (negative).
+- B8-1.4 protected page without a session.
 
 ## Open
 
