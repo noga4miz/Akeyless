@@ -1,4 +1,21 @@
 {
-  "_comment": "B19: what the CLI tests run and expect (only data; the logic is in tests/cli/*.spec.ts). Filled step by step (B19.1 ...). Every command was checked with `akeyless <command> --help`. Fake values only.",
-  "auth": []
+  "_comment": "B19: what the CLI tests run and expect (only data; the logic is in tests/cli/*.spec.ts). Every command was checked with `akeyless <command> --help`. Fake values only. User names are the keys of data/akeyless-users.json (restricted = the read-only 'reader').",
+  "auth": [
+    {
+      "id": "B19.1-1",
+      "title": "auth with a valid key returns a token (user restricted)",
+      "kind": "Functional",
+      "user": "restricted",
+      "exitCode": 0,
+      "jsonKeys": ["token", "expiration"]
+    },
+    {
+      "id": "B19.1-2",
+      "title": "auth with a valid key returns a token (user builder)",
+      "kind": "Functional",
+      "user": "builder",
+      "exitCode": 0,
+      "jsonKeys": ["token", "expiration"]
+    }
+  ]
 }

@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+import commands from '../../data/cli-commands.json';
+import { describeTest } from '../../utils/allure-meta';
+import { cliCredentials, requireCli, runCliStep } from '../../utils/cli';
+
+// B19.1 / B19.2: the CLI command "auth" (login with an Access ID and Key). One thin test, the cases are rows in data/cli-commands.json
+// (like @pytest.mark.parametrize). A row may carry a fake "accessKey"; without it the real key of the user comes from .env.
+// The token is never shown: runCliStep hides it in the report, and the test only checks that the JSON fields exist.
+type AuthCase = { id: string; title: string; kind: 'Functional' | 'Negative'; user: string; accessKey?: string; exitCode: number; jsonKeys?: string[]; errorText?: string };
+
+for (const c of commands.auth as AuthCase[]) {
+  test(`${c.id} CLI auth: ${c.title}`, async () => {
+    await describeTest({
+      ids: [c.id],
+      description: `Runs "akeyless auth --access-type access_key --json" for the user ${c.user}. Expected exit code ${c.exitCode}${c.jsonKeys ? `, JSON fields ${c.jsonKeys.join(', ')} present` : ''}${c.errorText ? `, text "${c.errorText}"` : ''}. The token is never shown.`,
+      stage: 'CLI',
+      area: 'Auth',
+      kind: c.kind,
+      story: 'CLI login',
+      user: c.user,
+    });
+    requireCli();
+    const creds = cliCredentials(c.user);
+    const args = ['auth', '--access-type', 'access_key', '--access-id', creds.accessId, '--access-key', c.accessKey ?? creds.accessKey, '--json'];
+
+    const expected = `exit code ${c.exitCode}${c.jsonKeys ? `, JSON fields: ${c.jsonKeys.join(', ')}` : ''}${c.errorText ? `, text: ${c.errorText}` : ''}`;
+    const r = await runCliStep('CLI: akeyless auth (key hidden)', args, expected);
+
+    expect(r.code, 'exit code').toBe(c.exitCode);
+    for (const key of c.jsonKeys ?? []) {
+      expect(JSON.parse(r.stdout), `the JSON has "${key}"`).toHaveProperty(key);
+    }
+    if (c.errorText) expect(r.stdout + r.stderr, 'the error text').toContain(c.errorText);
+  });
+}
