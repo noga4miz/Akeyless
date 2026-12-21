@@ -16,7 +16,7 @@ Everything here is written in English. Real credentials are never in this repo (
 | `docs/lab-journal.md` | Dated log: what was done, commands, versions, results, hurdles, decisions, what is not verified. | the journal |
 | `docs/test-catalog.md` | The tests that exist, their assertions and steps, and the tests still to add. | the catalog |
 | `docs/evidence/` | Screenshots and redacted outputs. | "Evidence index" below |
-| `.github/`, `scripts/` | The CI: workflow `.github/workflows/ci.yml`, two local actions in `.github/actions/`, and the helper scripts `scripts/ci-*.sh`. | section "CI" below, `playwright-ts/ci/README.md` |
+| `.github/`, `scripts/` | The CI: workflows `.github/workflows/ci.yml` and `allure-report.yml` (reusable), two local actions in `.github/actions/`, and the helper scripts `scripts/ci-*.sh`. | section "CI" below, `playwright-ts/ci/README.md` |
 | `.env.example` | Template for the git-ignored `.env`, fake values only. `docker/.env.example` is the template for the Gateway/DB variables. | |
 
 ## How to run each part
@@ -88,7 +88,7 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 | Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
 | Task 5: create a static secret, assert, second check (CLI), cleanup | NOT done (B8) | planned: `docs/test-catalog.md` section "Tests to add" |
 | Task 5 bonus: headed/headless, trace on failure, parameterized name/path | headed/headless scripts exist; trace on failure and parameters not done (B9) | |
-| CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the Pages publish after a merge to `main` has not run yet; the Dynamic Secret fetch step in CI (B11) is not done | section "CI" |
+| CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the per-run report on `gh-pages` (commit `8e6acbc`) has no run result yet; the Dynamic Secret fetch step in CI (B11) is not done | section "CI" |
 | Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
 
 Dynamic Secret (2026-12-20): created and fetched. The blocker was the Gateway identity: creating a Dynamic Secret makes the Gateway read the Target with its OWN identity, and the Gateway was running with the reader key (read+list only). The Gateway now runs with the builder key (compose maps `AKEYLESS_BUILDER_ACCESS_ID` and `AKEYLESS_BUILDER_ACCESS_KEY` from `.env`). Details: `docs/evidence/dynamic-secret-run.md`.
@@ -127,16 +127,16 @@ No file in `docs/evidence/` contains a key or a secret value. Not in the repo ye
 
 ## CI (GitHub Actions)
 
-One workflow, `.github/workflows/ci.yml`. The runner (a GitHub-hosted Ubuntu VM) builds the whole lab itself: it does not use anything from a laptop. Nothing is tested against console.akeyless.io.
+Two workflow files: `.github/workflows/ci.yml` (the pipeline) and `.github/workflows/allure-report.yml` (the Allure report, a reusable workflow called by `ci.yml`). The runner (a GitHub-hosted Ubuntu VM) builds the whole lab itself: it does not use anything from a laptop. Nothing is tested against console.akeyless.io.
 
 **When it runs**
 - `pull_request` to `main`: the merge gate. Run from the PR branch before the merge.
-- `push` to `main`: runs again after a merge and publishes the report.
+- `push` to `main`: runs again after a merge.
 - `workflow_dispatch`: the "Run workflow" button (works once `ci.yml` is on `main`).
 - No schedule.
 
 **Jobs**
-1. `lint` (no secrets): `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax.
+1. `lint` (no secrets): `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax; `scripts/ci-gitleaks.sh` scans the git history for secrets (`.gitleaks.toml`).
 2. `env and tests` (one runner, runs after `lint`):
    - Secrets guard (`scripts/ci-guard.sh`). On a pull request, missing Secrets make the job red with a clear error (so a merge never rests on tests that did not run). On a manual run or a push, it shows a "SKIPPED (not passed)" notice and the job stays green.
    - Environment up (local action `.github/actions/env`, step `up`): Docker Compose starts the Akeyless Gateway and Postgres on the runner, the same compose file as locally. The Gateway connects out to Akeyless SaaS with an API key (machine access, no email or MFA login).
@@ -144,18 +144,20 @@ One workflow, `.github/workflows/ci.yml`. The runner (a GitHub-hosted Ubuntu VM)
    - UI tests (local action `.github/actions/tests`): the Playwright tests run in a container against the local Gateway console (`:8000/console`), logging in with an API key.
    - Secret scan (`scripts/ci-secret-scan.sh`) before anything is uploaded: a found Secret value makes the run red and nothing is uploaded or published. The saved lab logs get a second scan of their own, and they are masked with the same list of values and encoded forms.
    - Lab down always runs (containers and volumes removed, the CI-written `.env` deleted).
-3. `report` (no lab, no secrets): builds ONE Allure report with two stages ("1. Environment" and "2. UI") with `scripts/ci-allure.sh`, and writes a pass/fail table per stage to the run page (Job Summary, `scripts/ci-summary.sh`).
-4. `publish report`: only on `main` (never on a PR). Publishes the report to GitHub Pages. The site is public, so only the scanned report goes there.
+3. `allure report` (no lab; calls `allure-report.yml`) with two jobs inside:
+   - `build report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table per stage on the run page (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
+   - `publish report`: scans the built report, then pushes it to the `gh-pages` branch as `runs/<run_id>/` (one report per run, the last 20 kept, an index page lists them). Skipped for fork PRs (read-only token). The site is public, so only the scanned report goes there.
 
 **Secrets and Variables** (names only; values are set in GitHub > Settings, never in the repo)
 - Secrets: `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (the UI tests), `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (the Gateway), `POSTGRES_PASSWORD`.
 - Variables: `POSTGRES_DB`, `POSTGRES_USER`, `AKEYLESS_ITEM_NAME`, `GATEWAY_TAG` (a pinned version such as `5.9.0`; `latest` is refused). Optional: `CLUSTER_NAME` (default `ci-lab`).
 
 **Where to see the results**
-- On a PR: the Checks tab, or Actions > the CI run. The run page shows the Job Summary table. The artifacts are at the bottom of the run page, kept 7 days: `ui-screenshots` (always), `allure-report`, `allure-results` (1 day, internal hand-off to the `report` job), and on failure only `playwright-report`, `playwright-traces`, `lab-logs`.
-- After a merge to `main`: the Allure report on GitHub Pages. The exact URL: TODO: verify after the first publish (the `publish report` job summary shows it).
+- The run page (Actions > the CI run) shows the Job Summary table. The "button" to the report is the `allure-report` environment link in the `publish report` job box: `https://<owner>.github.io/<repo>/runs/<run_id>/` (the owner comes from `github.repository_owner`).
+- Artifacts at the bottom of the run page, kept 7 days: `ui-screenshots` (always), `allure-report`, `allure-results` (1 day, internal hand-off to the report job), and on failure only `playwright-report`, `playwright-traces`, `lab-logs`.
+- One-time setting after the FIRST publish: Settings > Pages > Source = "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.
 
-**Status:** PR runs green (latest 50753424300); Pages publish not run yet (runs only after merge to main). Details and design notes: `playwright-ts/ci/README.md`.
+**Status:** PR runs green (latest verified run 50756134220 after the gitleaks step; the per-run `gh-pages` report from `8e6acbc` has no run result yet). Details and design notes: `playwright-ts/ci/README.md`.
 
 ## Secrets
 Credentials go only in a git-ignored `.env` (templates: `.env.example` at the repo root and `docker/.env.example`, fake values) or in CI secrets. Never commit real keys. The tests, the script and the checks never print a key or a secret value.
