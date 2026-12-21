@@ -29,7 +29,7 @@ import sys, yaml
 for path in sys.argv[1:]:
     yaml.safe_load(open(path))
     print("parsed", path)
-' .github/workflows/*.yml
+' .github/workflows/*.yml .github/actions/*/action.yml
 }
 
 # 2. The compose file must be valid. The postgres service requires three variables,

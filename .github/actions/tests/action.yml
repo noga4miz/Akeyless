@@ -1,0 +1,26 @@
+# Local composite action = the UI TESTS part of CI (Jenkins analogy: a shared-library step).
+# Needs the lab from the "env" action (same runner, already up). Playwright runs in its container on the lab network.
+# The secrets context does not exist here, so the caller passes the two test-login values as inputs.
+name: tests
+description: Playwright UI tests in the compose container
+
+inputs:
+  akeyless-access-id:
+    required: true
+  akeyless-access-key:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # HOST_UID/GID keep the mounted folder writable (the runner user is probably not uid 1000).
+    # Only the tests' own login is in env; compose reads the rest from ../.env. The builder key is not here.
+    - name: UI tests
+      shell: bash
+      env:
+        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
+        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
+      run: |
+        HOST_UID="$(id -u)"; HOST_GID="$(id -g)"
+        export HOST_UID HOST_GID
+        cd docker && docker compose --env-file ../.env --profile tests run --rm playwright

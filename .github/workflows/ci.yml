@@ -58,9 +58,10 @@ jobs:
     steps:
       # TODO: consider pinning to full commit SHAs (public repo with real secrets)
       - uses: actions/checkout@v7
+        id: checkout
 
       # Secrets are given per step (least privilege), not job-wide: checkout, setup-python and pytest never see them.
-      # No YAML anchors (not reliably supported by GitHub), so the guard and Lab up repeat the same block.
+      # No YAML anchors (not reliably supported by GitHub), so the guard and Environment up repeat the same list.
       # Guard: secrets cannot be used in `if:`, so the script checks them and sets steps.guard.outputs.ready.
       # Missing value -> every step below is skipped, and: manual run = notice "SKIPPED (not passed)", job green;
       # pull_request = this step fails with ::error:: (red), so a merge is never allowed on tests that did not run.
@@ -80,49 +81,43 @@ jobs:
           GATEWAY_TAG: ${{ vars.GATEWAY_TAG }}          # pinned image tag, required
           AKEYLESS_ITEM_NAME: ${{ vars.AKEYLESS_ITEM_NAME }}
 
-      - name: Install Python
-        if: steps.guard.outputs.ready == 'true'
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      # (Lab up) Writes .env from this step's env, starts gateway + postgres, seeds the table, waits until ready.
-      - name: Install / Setup lab
+      # Environment, part 1: install Python and start the lab (local action .github/actions/env).
+      # Secrets are passed as inputs (the secrets context does not exist inside an action). Checkout must come before "uses: ./".
+      - name: Environment up
         id: up
         if: steps.guard.outputs.ready == 'true'
-        run: ./scripts/ci-lab-up.sh
-        env:
-          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
-          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
-          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
-          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
-          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
-          GATEWAY_TAG: ${{ vars.GATEWAY_TAG }}          # pinned image tag, required
-          AKEYLESS_ITEM_NAME: ${{ vars.AKEYLESS_ITEM_NAME }}
+        uses: ./.github/actions/env
+        with:
+          step: up
+          akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          akeyless-access-key: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          akeyless-builder-access-id: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          akeyless-builder-access-key: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          postgres-password: ${{ secrets.POSTGRES_PASSWORD }}
+          postgres-db: ${{ vars.POSTGRES_DB }}
+          postgres-user: ${{ vars.POSTGRES_USER }}
+          gateway-tag: ${{ vars.GATEWAY_TAG }}
+          akeyless-item-name: ${{ vars.AKEYLESS_ITEM_NAME }}
           # Own cluster name for CI, different from the local one.
           # TODO: verify gateway behavior when the same Access ID + cluster name re-registers each run
-          CLUSTER_NAME: ${{ vars.CLUSTER_NAME || 'ci-lab' }}
+          cluster-name: ${{ vars.CLUSTER_NAME || 'ci-lab' }}
 
-      # Stage "Environment": pytest checks (creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected inside).
-      # No env here: the checks read the .env file written by Lab up (and never need the builder key from env).
+      # Environment, part 2: pytest checks. !cancelled() + up succeeded: run even if an earlier stage failed, never if the lab did not start.
+      # Creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected.
       - name: Environment checks
         if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
-        run: ./scripts/ci-checks.sh
+        uses: ./.github/actions/env
+        with:
+          step: checks
 
-      # Stage "UI": Playwright in its container on the lab network. HOST_UID/GID keep the mounted folder writable
-      # (the runner user is probably not uid 1000). !cancelled(): run even if the Environment stage failed, but not if Lab up failed.
+      # Tests: Playwright UI tests (local action .github/actions/tests). Same condition: run even if the checks failed.
+      # Only the tests' own login is passed; the builder key never reaches this action.
       - name: UI tests
         if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
-        # Only the tests' own login; compose reads the rest from ../.env. The builder key is not in this step's env.
-        env:
-          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
-          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
-        run: |
-          HOST_UID="$(id -u)"; HOST_GID="$(id -g)"
-          export HOST_UID HOST_GID
-          cd docker && docker compose --env-file ../.env --profile tests run --rm playwright
+        uses: ./.github/actions/tests
+        with:
+          akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          akeyless-access-key: ${{ secrets.AKEYLESS_ACCESS_KEY }}
 
       # Artifacts (Jenkins: archiveArtifacts). All kept 7 days. The repo is PUBLIC: artifacts may be downloadable by
       # anyone who can see the repo (TODO: verify). The login setup fields are masked in screenshots (B7); report/traces/logs only on failure.
@@ -183,9 +178,13 @@ jobs:
 
       # Always tear down, even if a test failed or the guard skipped (it exits 0 when there is no .env).
       # Saves masked logs, removes containers + volumes, deletes the CI-written .env.
+      # A composite action has no post step, so this is a second call of the env action with step: down.
+      # always() = also after failed tests or a cancel, but not when checkout failed (the action files would be missing).
       - name: Lab down
-        if: always()
-        run: ./scripts/ci-lab-down.sh
+        if: always() && steps.checkout.outcome == 'success'
+        uses: ./.github/actions/env
+        with:
+          step: down
 
       # Masked lab logs are written by Lab down (and by Lab up on its failure), so this step comes AFTER Lab down.
       # failure() is still true here because an earlier step failed (a failing Lab down would also count).
