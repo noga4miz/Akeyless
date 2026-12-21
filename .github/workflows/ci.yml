@@ -3,23 +3,28 @@ name: CI
 
 # Triggers:
 #  - workflow_dispatch: the "Run workflow" button in the Actions tab (only works once the file is on main).
-#  - pull_request to main: runs on the PR from the task branch BEFORE the merge (the merge gate).
+#  - pull_request to main: runs on the PR from the task branch BEFORE the merge 
 #    Never pull_request_target (it would give secrets to PR code). The repo is public: PRs from forks get
 #    NO secrets, so the guard below makes the env-and-tests job FAIL (red) there instead of a false green.
-# No push / schedule.
+#  - push to main: a merge into main runs CI again and then publishes the report to GitHub Pages (job "publish").
+#    Without secrets the guard keeps the manual-run behavior there (green, SKIPPED); only pull_request goes red.
+# No schedule.
 on:
   workflow_dispatch:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
 
 # The default token may only read the repo (least privilege).
 permissions:
   contents: read
 
-# Only one run at a time per branch/PR; a new run cancels the older one.
+# One run at a time per ref AND event type. A newer PR run cancels the older PR run, but a push to main is never
+# cancelled (it may be publishing the report).
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Stage 1: static checks. Uses no secrets, so it is safe to run anywhere.
@@ -55,6 +60,8 @@ jobs:
     # (TODO: verify on a real red run). The guard writes ready=false BEFORE it exits 1, so a red PR gives 'false'.
     outputs:
       ready: ${{ steps.guard.outputs.ready }}
+      # clean=true only when the secret scan found no secret value in the files to be uploaded. report/publish need it.
+      clean: ${{ steps.scan.outputs.clean }}
     steps:
       # TODO: consider pinning to full commit SHAs (public repo with real secrets)
       - uses: actions/checkout@v7
@@ -119,13 +126,35 @@ jobs:
           akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}
           akeyless-access-key: ${{ secrets.AKEYLESS_ACCESS_KEY }}
 
+      # Stage the raw Allure results in ONE folder with a fixed layout (allure-raw/env, allure-raw/ui).
+      # Uploading the two source paths directly would drop the common parent folder when only one of them exists.
+      - name: Stage raw Allure results
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        run: |
+          mkdir -p allure-raw
+          if [ -d allure-results/env ]; then cp -r allure-results/env allure-raw/env; fi
+          if [ -d playwright-ts/allure-results/ui ]; then cp -r playwright-ts/allure-results/ui allure-raw/ui; fi
+
+      # Secret scan BEFORE any upload: looks for the literal values (and base64 form) of the secrets in everything that
+      # is uploaded. Prints only file + NAME. Found -> clean=false, the step fails (red), and every upload below is skipped.
+      - name: Secret scan
+        id: scan
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        run: ./scripts/ci-secret-scan.sh allure-raw playwright-ts/test-results playwright-ts/playwright-report
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+
       # Artifacts (Jenkins: archiveArtifacts). All kept 7 days. The repo is PUBLIC: artifacts may be downloadable by
       # anyone who can see the repo (TODO: verify). The login setup fields are masked in screenshots (B7); report/traces/logs only on failure.
       # Screenshots: one per test, always. Step shots (evidence.ts) live only in the report data folder, so that
       # folder's PNGs are uploaded too; the full HTML report itself stays failure-only. !cancelled() = upload on pass and fail, not on a cancelled run.
       # if-no-files-found: warn = a missing folder (e.g. Lab up failed, no UI run) is only a warning, not a red job.
       - name: Upload screenshots
-        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        if: steps.scan.outputs.clean == 'true' && !cancelled()
         uses: actions/upload-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
         with:
           name: ui-screenshots
@@ -137,7 +166,7 @@ jobs:
 
       # Playwright HTML report (includes the step screenshots) only when something failed.
       - name: Upload Playwright report (failure)
-        if: steps.guard.outputs.ready == 'true' && failure()
+        if: steps.scan.outputs.clean == 'true' && failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
@@ -147,7 +176,7 @@ jobs:
 
       # Traces can contain typed values: failure only (trace is 'retain-on-failure', so passing tests leave none).
       - name: Upload traces (failure)
-        if: steps.guard.outputs.ready == 'true' && failure()
+        if: steps.scan.outputs.clean == 'true' && failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
@@ -155,19 +184,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # Stage the raw Allure results in ONE folder with a fixed layout (allure-raw/env, allure-raw/ui).
-      # Uploading the two source paths directly would drop the common parent folder when only one of them exists.
-      - name: Stage raw Allure results
-        if: steps.guard.outputs.ready == 'true' && !cancelled()
-        run: |
-          mkdir -p allure-raw
-          if [ -d allure-results/env ]; then cp -r allure-results/env allure-raw/env; fi
-          if [ -d playwright-ts/allure-results/ui ]; then cp -r playwright-ts/allure-results/ui allure-raw/ui; fi
-
       # Hand the staged results to the report job (Jenkins: stash/unstash). Internal only, 1 day.
       # B10.6 keeps typed keys and the DB password out of these dirs. Hidden files are not uploaded.
       - name: Upload raw Allure results
-        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        if: steps.scan.outputs.clean == 'true' && !cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: allure-results
@@ -186,10 +206,22 @@ jobs:
         with:
           step: down
 
-      # Masked lab logs are written by Lab down (and by Lab up on its failure), so this step comes AFTER Lab down.
+      # Masked lab logs are written by Lab down (and by Lab up on its failure), AFTER the first scan. So they get their
+      # own second scan here (simpler than moving every upload below Lab down). Same script, same secrets.
+      - name: Secret scan (lab logs)
+        id: scanlogs
+        if: steps.guard.outputs.ready == 'true' && !cancelled()
+        run: ./scripts/ci-secret-scan.sh lab-logs
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+
       # failure() is still true here because an earlier step failed (a failing Lab down would also count).
       - name: Upload lab logs (failure)
-        if: steps.guard.outputs.ready == 'true' && failure()
+        if: steps.scanlogs.outputs.clean == 'true' && failure()
         uses: actions/upload-artifact@v7
         with:
           name: lab-logs
@@ -203,7 +235,7 @@ jobs:
   report:
     name: report
     needs: env-and-tests
-    if: ${{ !cancelled() && needs.env-and-tests.outputs.ready == 'true' }}
+    if: ${{ !cancelled() && needs.env-and-tests.outputs.ready == 'true' && needs.env-and-tests.outputs.clean == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -233,3 +265,47 @@ jobs:
           path: playwright-ts/allure-report/
           retention-days: 7
           if-no-files-found: warn
+      # Job Summary: pass/fail table on the run page (script appends markdown to $GITHUB_STEP_SUMMARY).
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci-summary.sh
+        env:
+          SUMMARY_NOTE: "${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'Report: published to GitHub Pages by the publish job (link in that job summary).' || 'Report: artifact allure-report; Pages only after merge to main.' }}"
+
+  # Stage 4: publish the report to GitHub Pages (a public site, so only the scanned report goes out). No secrets.
+  # Only on main (after a merge), never on pull_request: the github-pages environment deploys from the default branch.
+  publish:
+    name: publish report
+    needs: report
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.report.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Permissions for this job only: pages: write (deploy) and id-token: write (deploy-pages proves the source).
+    permissions:
+      pages: write
+      id-token: write
+    # Pages deployments must not overlap, and a running deploy is not cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # The artifact holds index.html at its root (single-file Allure report).
+      - name: Download report
+        uses: actions/download-artifact@v7
+        with:
+          name: allure-report
+          path: site
+      # Tags v6 / v5 / v5 seen via git ls-remote on 2026-12-21; the first run still proves them.
+      # (enablement: true is not used: it needs a PAT. Settings > Pages > Source = GitHub Actions is already set.)
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+      - name: Link in summary
+        run: 'echo "Report: ${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"'
