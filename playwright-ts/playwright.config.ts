@@ -58,6 +58,14 @@ export default defineConfig({
       dependencies: [`${name}-pages`],
       use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
     })),
+    // E2E: the whole create -> verify (UI + CLI) -> delete flow, builder only. Same login chain as "-pages".
+    //   npx playwright test --project=e2e
+    {
+      name: 'e2e',
+      testMatch: /tests\/e2e\.spec\.ts/,
+      dependencies: ['builder-setup'],
+      use: { userName: 'builder', trace: 'off' as const, storageState: 'auth/builder.json' },
+    },
     // Negative tests that need no user: they run once, with the automatic screenshot (only fake values are typed).
     {
       name: 'negative',

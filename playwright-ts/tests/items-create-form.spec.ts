@@ -1,6 +1,6 @@
 import form from '../data/static-secret-form.json';
 import { describeTest } from '../utils/allure-meta';
-import { TEST_FOLDER } from '../utils/test-folder';
+import { TEST_FOLDER, TEST_FOLDER_SHOWN } from '../utils/test-folder';
 import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
 
@@ -14,7 +14,7 @@ function meta(id: string, description: string, story: string, user: string) {
 }
 
 // The folder of the test objects (utils/test-folder.ts). The Items row shows it without the trailing slash.
-const locationShown = TEST_FOLDER.replace(/\/$/, '');
+const locationShown = TEST_FOLDER_SHOWN;
 
 // One test per format (like @pytest.mark.parametrize): the logic is written once, the expectations are in the JSON.
 // The restricted user is skipped by expectedResult (it must not create, the refusal is B8.4).

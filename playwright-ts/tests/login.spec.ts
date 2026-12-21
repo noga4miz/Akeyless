@@ -12,7 +12,7 @@ import { test } from './fixtures';
 // would break other tests of the same user.
 // Automatic screenshot and trace are off for these projects (config): the test types the real key and the
 // avatar menu shows the Access ID. Only the masked pictures of the page functions are kept.
-test('B8-1.1 + B8-1.5 login, session persists, Sign Out (E2E)', async ({ loginPage, consolePage, account }) => {
+test('B8-1.1 + B8-1.5 login, session persists, Sign Out (login flow)', async ({ loginPage, consolePage, account }) => {
   await describeTest({
     ids: ['B8-1.1', 'B8-1.5'],
     description:

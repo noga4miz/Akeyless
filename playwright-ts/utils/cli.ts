@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { credentialsOf, UserName } from './users';
 
 // The Akeyless CLI as a SECOND, UI-independent check (B8.3). The one place that runs the CLI (like run_logged in checks/).
@@ -123,5 +123,26 @@ export async function runCliStep(title: string, args: string[], expected: string
     await attach('exit code', String(r.code));
     await attach('output (masked)', isValue ? `(secret value, ${r.stdout.length} characters, not shown)` : hide([r.stdout, r.stderr].filter(Boolean).join('\n')));
     return r;
+  });
+}
+
+// Shared checks of one secret through the CLI (second, UI-independent check). The value is compared in code and never printed:
+// the report shows the command and MASKED expected/actual values.
+export async function expectCliSecretValue(fullName: string, expected: string, profile: string) {
+  await test.step(`CLI: akeyless get-secret-value --name ${fullName} --profile ${profile}`, async () => {
+    const r = runCli(['get-secret-value', '--name', fullName], profile);
+    const same = r.code === 0 && r.stdout === expected;
+    await test.info().attach('expected (masked)', { body: MASK, contentType: 'text/plain' });
+    await test.info().attach('actual (masked)', { body: r.code === 0 ? MASK : `(exit code ${r.code}, no value)`, contentType: 'text/plain' });
+    expect(same, 'the CLI returns the value typed in the UI (exit code 0 and equal text)').toBe(true);
+  });
+}
+
+// After the delete the same command must fail. Only the exit code is asserted (the exact "not found" wording is TODO: verify).
+export async function expectCliSecretGone(fullName: string, profile: string) {
+  await test.step(`CLI: akeyless get-secret-value --name ${fullName} --profile ${profile} (must fail)`, async () => {
+    const r = runCli(['get-secret-value', '--name', fullName], profile);
+    await test.info().attach('exit code', { body: String(r.code), contentType: 'text/plain' });
+    expect(r.code, 'the CLI cannot find the deleted secret (exit code is not 0)').not.toBe(0);
   });
 }
