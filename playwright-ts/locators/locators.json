@@ -98,6 +98,11 @@
       "by": "role",
       "role": "heading",
       "name": "No items to display"
+    },
+    "deleteButton": {
+      "by": "role",
+      "role": "button",
+      "name": "Delete Static Secret"
     }
   },
   "gateways": {
@@ -146,6 +151,43 @@
     "text": {
       "by": "text",
       "text": "{name}",
+      "exact": true
+    },
+    "option": {
+      "by": "role",
+      "role": "option",
+      "name": "{name}",
+      "exact": true
+    }
+  },
+  "deleteDialog": {
+    "dialog": {
+      "by": "role",
+      "role": "dialog"
+    },
+    "text": {
+      "by": "text",
+      "text": "This will delete \"{name}\".",
+      "exact": true
+    },
+    "nameBox": {
+      "by": "role",
+      "role": "textbox",
+      "name": "Name",
+      "exact": true
+    },
+    "confirm": {
+      "by": "role",
+      "role": "button",
+      "name": "Confirm",
+      "exact": true
+    }
+  },
+  "itemPage": {
+    "title": {
+      "by": "role",
+      "role": "heading",
+      "name": "{name}",
       "exact": true
     }
   }

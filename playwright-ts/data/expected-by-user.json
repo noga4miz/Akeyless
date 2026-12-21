@@ -80,5 +80,14 @@
     "builder": {
       "result": "pass"
     }
+  },
+  "B8.2-1": {
+    "restricted": {
+      "result": "skip",
+      "reason": "the restricted user must not create items; the refusal is tested in B8.4"
+    },
+    "builder": {
+      "result": "pass"
+    }
   }
 }

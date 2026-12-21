@@ -45,7 +45,7 @@ export default defineConfig({
     // Trace stays off: a trace would record the typed key.
     ...userNames().map((name) => ({
       name: `${name}-pages`,
-      testMatch: /tests\/(navigation|items|items-create-form|gateways)\.spec\.ts/,
+      testMatch: /tests\/(navigation|items|items-create-form|items-create|gateways)\.spec\.ts/,
       use: { userName: name, trace: 'off' as const },
     })),
     // Negative tests that need no user: they run once, with the automatic screenshot (only fake values are typed).
