@@ -293,7 +293,7 @@ Branch: `akeyless/B5a-users-dynamic-secret` (documents only, nothing run against
 
 - Compared the PDF requirements with the repo. Results are in the root `README.md`, section "Status against the assignment".
 - Done and documented: tasks 1 to 3, the Postgres + script part of task 4, the Playwright login test (task 5, B7) with step pictures, auth handling and its limits.
-- Not done (described as not done): static-secret creation test with assertion, CLI second check and cleanup (B8); headed/trace-on-failure/parameters (B9); CI (B10, B11); regression extension (B13); a successful Dynamic Secret and its fetch (B5a).
+- Not done (described as not done): static-secret creation test with assertion, CLI second check and cleanup (B8); (B9 was done later, see its entry); CI (B10, B11); regression extension (B13); a successful Dynamic Secret and its fetch (B5a).
 - Gaps found in the docs and fixed: the root `README.md` described only `docker/` and carried a stale "not yet run" line; it now lists every folder, how to run each part, auth and limits, and an evidence index. `docs/test-catalog.md` got a "Tests to add" section.
 - Open decision for the user: the assignment says "SaaS console", the tests run on the Gateway console (journal B7, README).
 - The assignment presentation (not kept in git; read as text): slides 3, 10, 11, 12 are placeholders marked MISSING SLIDE; slide 2 still says task 4 and 5 in progress; there is no slide yet for the second check and redaction, the regression extension, CI, or failure diagnosis with a trace. It was not edited (no pptx library on the host).
@@ -482,3 +482,12 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Verified locally: actionlint 1.7.12 no findings; YAML parse of 3 workflows and 4 actions; `bash -n` on the CI scripts; `env -i` dry run of `ci-env-up.sh` (SKIPPED, exit 0; PR event: exit 1 with an error) and `ci-lab-down.sh` (exit 0, no docker).
 - Not verified: any real GitHub run (result pending); `checks/test_lab.py` not run (needs the live lab); shellcheck not installed; `test_cli_installed` fails in the worktree only because `.tools/bin/akeyless` is not installed there.
 - Open TODO: on the first red run verify that the job is red, that `allure` still runs when `clean` is true, and that the lab logs are uploaded.
+
+## 2026-12-21 - B9: headed/headless, trace decision, intentional failure, parameters
+- Branch `akeyless/B9-trace-intentional-fail` (worktree `/home/ubuntu/Akeyless-b9`), not committed, PR pending. pr-reviewer approved.
+- Headed/headless: `npm test` headless (CI), `npm run test:headed` headed. WSL has no display, so proven with `xvfb-run -a npm run test:headed -- --project=negative`: 4 passed. User agent: `HeadlessChrome/161` headless, `Chrome/161` headed.
+- Trace: enabled `retain-on-failure` for the `*-pages` and `e2e` projects, failed one test on purpose, and grepped the trace for the real saved-session values (counts only). Pages: 8 of 24 patterns; e2e: 9 hits; Authorization/cookie mentions: 188 / 865. Decision: session data is in the trace, so trace stays OFF for all real-login projects (matches the PDF "redact secrets in traces"; Allure drops traces anyway). Reason is in the comments of `playwright.config.ts`.
+- Intentional failure: `tests/diagnose-demo.spec.ts`, tag `@intentional-fail`, no login, no typing; project `diagnose-demo` exists only with `DIAGNOSE_DEMO=1`; `npm run test:fail-demo` exits 1 and writes `trace.zip`. Same in the container (`docker compose --env-file ../.env --profile tests run --rm -e PW_ARGS="--project=diagnose-demo" -e DIAGNOSE_DEMO=1 playwright`, from `docker/`). `playwright test --list` shows 0 diagnose tests; CI untouched.
+- Parameters: `AKEYLESS_TEST_FOLDER` (existing) plus new `AKEYLESS_TEST_PREFIX` (default `PlaywrightSecret_`), `TEST_PREFIX` in `utils/test-folder.ts`, `{prefix}` placeholder in `data/cli-commands.json`. The cli project: 11 passed with the default and with `PlaywrightB9_`.
+- Results: full suite on host and container: 40 passed, 4 skipped (the skips were not investigated). `tsc` clean; leftover check: 0 Playwright items.
+- Open: the default folder in `data/static-secret-create.json` contains a personal user name (not fixed).

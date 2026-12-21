@@ -137,7 +137,7 @@
       "args": [
         "create-secret",
         "--name",
-        "{folder}PlaywrightSecret_{ts}",
+        "{folder}{prefix}{ts}",
         "--value",
         "fake-value-1"
       ]
@@ -154,7 +154,7 @@
       "args": [
         "delete-item",
         "--name",
-        "{folder}PlaywrightSecret_{ts}"
+        "{folder}{prefix}{ts}"
       ]
     }
   ],
@@ -172,7 +172,7 @@
         "args": [
           "create-secret",
           "--name",
-          "{folder}PlaywrightSecret_{ts}",
+          "{folder}{prefix}{ts}",
           "--value",
           "fake-value-1"
         ],
@@ -188,7 +188,7 @@
         "args": [
           "get-secret-value",
           "--name",
-          "{folder}PlaywrightSecret_{ts}"
+          "{folder}{prefix}{ts}"
         ],
         "exitCode": 0,
         "valueLength": 12
@@ -203,7 +203,7 @@
         "args": [
           "delete-item",
           "--name",
-          "{folder}PlaywrightSecret_{ts}"
+          "{folder}{prefix}{ts}"
         ],
         "exitCode": 0
       },
@@ -217,7 +217,7 @@
         "args": [
           "get-secret-value",
           "--name",
-          "{folder}PlaywrightSecret_{ts}"
+          "{folder}{prefix}{ts}"
         ],
         "exitCode": 1,
         "outputContains": "404 Not Found, Error: NotFound"

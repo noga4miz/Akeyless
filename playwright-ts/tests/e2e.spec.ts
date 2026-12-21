@@ -1,12 +1,12 @@
 import created from '../data/static-secret-create.json';
 import { describeTest } from '../utils/allure-meta';
 import { cliReady, expectCliSecretGone, expectCliSecretValue } from '../utils/cli';
-import { TEST_FOLDER, TEST_FOLDER_SHOWN } from '../utils/test-folder';
+import { TEST_FOLDER, TEST_FOLDER_SHOWN, TEST_PREFIX } from '../utils/test-folder';
 import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
 
 // Area: E2E (project "e2e", builder only). The whole assignment flow in one test: create in the UI, check in the UI,
-// check the value in the CLI, delete, prove it is gone. Writes ONLY its own PlaywrightSecret_<ts> with a fake value.
+// check the value in the CLI, delete, prove it is gone. Writes ONLY its own <prefix><ts> with a fake value.
 test('E2E-1 E2E: create a Static Secret in the console, verify in UI and CLI, delete, verify gone', async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
   await describeTest({
     ids: ['E2E-1'],
@@ -31,7 +31,7 @@ test('E2E-1 E2E: create a Static Secret in the console, verify in UI and CLI, de
   await itemsPage.expectRowLocation(secretName, TEST_FOLDER_SHOWN);
   await expectCliSecretValue(fullName, created.value, created.cliProfile);
 
-  await itemsPage.deleteByName(secretName, created.prefix);
+  await itemsPage.deleteByName(secretName, TEST_PREFIX);
   await expectCliSecretGone(fullName, created.cliProfile);
   await itemsPage.filterByName(secretName);
   await itemsPage.expectNoItems();

@@ -3,7 +3,7 @@ import { ConsolePage } from '../pages/ConsolePage';
 import { GatewaysPage } from '../pages/GatewaysPage';
 import { ItemsPage } from '../pages/ItemsPage';
 import { LoginPage } from '../pages/LoginPage';
-import created from '../data/static-secret-create.json';
+import { TEST_PREFIX } from '../utils/test-folder';
 import { credentialsOf, UserName } from '../utils/users';
 
 // Test ideas source: docs-he/tests-ideas (ids like B20-2.1 = task B20, idea 2.1).
@@ -54,7 +54,7 @@ export const test = base.extend<{
 
   // A unique name for the secret a test creates (no item is made by this fixture).
   secretName: async ({}, use) => {
-    await use(`${created.prefix}${Date.now()}`);
+    await use(`${TEST_PREFIX}${Date.now()}`);
   },
 
   // Call it BEFORE creating anything (and after a skip check): after the test, also when it failed, the secret named
@@ -63,7 +63,7 @@ export const test = base.extend<{
   registerSecretCleanup: async ({ loggedIn, itemsPage, secretName }, use) => {
     let armed = false;
     await use(() => { armed = true; });
-    if (armed) await itemsPage.deleteByName(secretName, created.prefix);
+    if (armed) await itemsPage.deleteByName(secretName, TEST_PREFIX);
   },
 });
 
