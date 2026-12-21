@@ -3,7 +3,7 @@ import { loc } from '../utils/locators';
 import { step } from '../utils/steps';
 
 // The frame around every console screen: side menu, top-right avatar menu, direct URLs.
-// Used for Sign Out (B8-1.5).
+// Used for Sign Out (B8-1.5) and the side-menu navigation (B20-2.1).
 // The avatar menu shows the user's Access ID: every picture of it masks that line.
 export class ConsolePage {
   constructor(private page: Page) {}
@@ -58,6 +58,15 @@ export class ConsolePage {
     await step(this.page, 'Click Sign Out in the avatar menu', async () => {
       await loc(this.page, 'console.signOut').click();
       await expect(loc(this.page, 'login.accessKeyTab')).toBeVisible();
+    });
+  }
+
+  // Click one link of the side menu and check where it leads: the URL and the page title (heading of the main area).
+  async openMenuLink(link: string, url: string, title: string) {
+    await step(this.page, `Click the side-menu link "${link}": URL ${url}, title "${title}"`, async () => {
+      await loc(this.page, 'nav.link', { name: link }).click();
+      await expect(this.page).toHaveURL(new RegExp(`${url}$`));
+      await expect(loc(loc(this.page, 'page.main'), 'page.title', { title })).toBeVisible();
     });
   }
 }

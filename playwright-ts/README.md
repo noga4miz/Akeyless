@@ -13,7 +13,12 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 | `locators/locators.json` | All locators in one file |
 | `utils/locators.ts` | `loc()` helper that reads the locators |
 | `tests/login.spec.ts` | Functional, once per user (project `restricted`, `builder`): B8-1.1 + B8-1.5 login, session persists, Sign Out (one E2E test) |
-| `tests/login-negative.spec.ts` | Negative, once (project `negative`): B8-1.2 wrong key is refused |
+| `tests/login-negative.spec.ts` | Negative, once (project `negative`): B8-1.2 wrong key, B8-1.3 empty fields, B8-1.4 protected page without a session |
+| `tests/navigation.spec.ts` | Per user (projects `restricted-pages`, `builder-pages`): B20-2.1 side-menu links, data-driven from `data/navigation.json` |
+| `tests/items.spec.ts` | Per user: B22-3.3 Filter by name, B22-3.4 New menu lists the 12 item types (read only) |
+| `tests/gateways.spec.ts` | Per user: B21-4.1 the lab gateway is Healthy (the reader key sees it only as Inactive: expected `denied`) |
+| `data/protected-urls.json` | URLs opened without a session (B8-1.4) |
+| Test ids | Ids like B20-2.1 come from the tests ideas list (`docs-he/tests-ideas`): task id, then idea number |
 | `docs/ui-map.md` (in `playwright-ts/`) | Map of the console UI (pages, locators, notes) |
 
 ## Run on the host

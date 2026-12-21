@@ -28,9 +28,7 @@ test('B8-1.1 + B8-1.5 login, session persists, Sign Out (E2E)', async ({ loginPa
   expectedResult('B8-1.5', account.userName);
 
   await test.step('Login (B8-1.1)', async () => {
-    await loginPage.openAccessKeyLogin();
-    await loginPage.signInWith(account.accessId, account.accessKey);
-    await loginPage.expectSessionIsLoggedIn();
+    await loginPage.loginAs(account);
   });
   await test.step('Session persists after a new page load (B8-1.1)', async () => {
     await loginPage.openConsoleHome();
