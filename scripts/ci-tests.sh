@@ -16,4 +16,8 @@ case "${SCOPE:-all}" in
 esac
 export PW_ARGS
 echo "INFO: UI test scope=${SCOPE:-all} (${PW_ARGS:-all tests})"
-cd docker && docker compose --env-file ../.env --profile tests run --rm playwright
+cd docker
+# B15: build the test-runner image (Playwright + pinned Akeyless CLI). Layers are cached, so after the lab-up build this is a no-op.
+# The CLI profiles (.tools/profiles) must exist before the run: scripts/install-akeyless-cli.sh (called by ci-env-up.sh) creates them.
+docker compose --env-file ../.env --profile tests build --quiet playwright
+docker compose --env-file ../.env --profile tests run --rm playwright

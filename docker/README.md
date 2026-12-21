@@ -59,3 +59,16 @@ Verified 2026-12-20: healthy, `select version()` returns PostgreSQL 16.16, the u
 
 ## Lab database users
 Only the admin user from `.env` exists. Optional user testing is described in `docker/db/users-map.md`. `docker/db/seed.sh` (optional) creates a small sample table.
+
+## Test runner image (B15)
+`docker/Dockerfile.tests` = the official Playwright image (`v1.66.1-noble`, must equal `@playwright/test`) + the Akeyless CLI pinned at `/opt/tools/bin/akeyless`, so tests do not install the CLI at run time.
+- The CLI version, URL and sha256 are read from `scripts/install-akeyless-cli.sh` (one place for the pin); the download is checked against the sha256 and the build fails on a mismatch. Currently 1.158.0. The versioned URL is not documented by Akeyless (inferred, same as the script).
+- No keys in the image. Only `.tools/profiles` (CLI profiles, made by the script) is mounted read-only at run time. Build context is the repo root, trimmed by `.dockerignore`.
+- Build and check (from `docker/`):
+
+      docker compose --env-file ../.env --profile tests build playwright
+      docker compose --env-file ../.env --profile tests run --rm --no-deps --entrypoint /opt/tools/bin/akeyless playwright --version
+      docker compose --env-file ../.env --profile tests run --rm -e PW_ARGS="--project=cli" playwright
+
+- Verified 2026-12-21: first build 1m17s, image about 3.95 GB (mostly the browsers), CLI tests 11 passed in the container.
+- Changing the CLI pin: edit the script, then change the image tag in the compose file (`cli1.158.0` part) and rebuild.

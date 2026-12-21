@@ -6,7 +6,7 @@
 # Result:  .tools/bin/akeyless              the pinned CLI binary
 #          .tools/profiles/reader.toml      profile "reader"  (from AKEYLESS_ACCESS_ID / AKEYLESS_ACCESS_KEY)
 #          .tools/profiles/builder.toml     profile "builder" (from AKEYLESS_BUILDER_ACCESS_ID / _KEY)
-# docker-compose mounts .tools/ read-only into the Playwright container (see docker/docker-compose.yml).
+# docker-compose mounts .tools/profiles read-only into the Playwright container (see docker/docker-compose.yml).
 # The profile values are read from the environment, or else from the repo-root .env. They are never printed.
 # Needs a running shell with curl and sha256sum. No "set -x" here, on purpose (the key is on one command line).
 set -euo pipefail

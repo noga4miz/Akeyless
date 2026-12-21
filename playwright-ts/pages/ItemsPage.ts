@@ -3,7 +3,7 @@ import { loc } from '../utils/locators';
 import { step } from '../utils/steps';
 
 // The Items screen (/console/items): filter box, New menu, list, the Create Static Secret form and the delete dialog.
-// Reading functions change nothing. Writing functions (createStaticSecret, deleteLeftovers) work ONLY on names with the test prefix.
+// Reading functions change nothing. Writing functions (createStaticSecret, deleteByName) work ONLY on names with the test prefix.
 export class ItemsPage {
   constructor(private page: Page) {}
 
@@ -189,24 +189,24 @@ export class ItemsPage {
     });
   }
 
-  // Cleanup and sweep in one: deletes every item whose name starts with the prefix (the one this test made
-  // and old leftovers). Anything else is never opened. Filter by name finds items in all folders.
-  async deleteLeftovers(prefix: string) {
+  // Deletes the test's OWN secret (and nothing else): filters by its full name, opens the row, deletes it. Does nothing when
+  // the secret does not exist (the test failed before Finish). Parallel workers and parallel runs never touch each other's secrets.
+  async deleteByName(name: string, prefix: string) {
+    if (!name.startsWith(prefix)) throw new Error(`Refusing to delete "${name}": it does not start with "${prefix}"`);
     await this.open();
-    for (let guard = 0; guard < 20; guard++) {
-      await this.filterByName(prefix);
-      const rows = loc(this.page, 'items.row', { name: prefix });
+    for (let guard = 0; guard < 5; guard++) {
+      await this.filterByName(name);
+      const rows = loc(this.page, 'items.row', { name });
       // Wait until the filter has been applied: either matching rows or the "No items" message.
       await expect(rows.first().or(loc(this.page, 'items.empty'))).toBeVisible();
       if ((await rows.count()) === 0) return;
-      const name = await rows.first().getByRole('paragraph').first().innerText();
-      await step(this.page, `Open the leftover "${name}"`, async () => {
+      await step(this.page, `Open "${name}" to delete it`, async () => {
         await rows.first().getByRole('paragraph').first().click();
         await expect(loc(this.page, 'itemPage.title', { name })).toBeVisible();
       });
       await this.deleteOpenItem(name, prefix);
       await this.open();
     }
-    throw new Error(`More than 20 items start with "${prefix}": stopped the sweep`);
+    throw new Error(`"${name}" could not be deleted after 5 tries`);
   }
 }

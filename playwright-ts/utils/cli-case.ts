@@ -1,6 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { expect } from '@playwright/test';
 import { describeTest } from './allure-meta';
-import { requireCli, runCliStep } from './cli';
+import { parseJson, requireCli, runCliStep } from './cli';
 import { TEST_FOLDER } from './test-folder';
 
 // One CLI test case = one row of data/cli-commands.json. This is the ONE place that runs a row (like a parametrized pytest body):
@@ -36,11 +37,16 @@ export async function runRow(c: CliCase, ts: number, title = `CLI: akeyless ${c.
   const expected = expectedText(c, ts);
   const r = await runCliStep(title, c.args.map((a) => fill(a, ts)), expected, c.profile);
 
+  // Never expect(output) or expect(json[key]) here: when it fails, Playwright prints the received value (it may be a token or secret).
+  // So the output is compared first and only a true/false (or a number) reaches expect.
   expect(r.code, 'exit code').toBe(c.exitCode);
-  if (c.outputContains) expect(r.stdout + '\n' + r.stderr, 'the output text').toContain(fill(c.outputContains, ts));
+  if (c.outputContains) {
+    const text = fill(c.outputContains, ts);
+    expect((r.stdout + '\n' + r.stderr).includes(text), `the output has the text "${text}"`).toBe(true);
+  }
   if (c.jsonEquals) {
-    const json = JSON.parse(r.stdout);
-    for (const [key, value] of Object.entries(c.jsonEquals)) expect(json[key], `JSON field ${key}`).toEqual(value);
+    const json = parseJson(r.stdout);
+    for (const [key, value] of Object.entries(c.jsonEquals)) expect(isDeepStrictEqual(json[key], value), `JSON field ${key} equals the expected value`).toBe(true);
   }
   if (c.minValueLength) expect(r.stdout.length, 'value length').toBeGreaterThanOrEqual(c.minValueLength);
   if (c.valueLength) expect(r.stdout.length, 'value length').toBe(c.valueLength);

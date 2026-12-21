@@ -62,9 +62,10 @@ if [[ -f "$ENV_FILE" ]]; then echo "OK: .env already exists, keeping it"; else w
 echo "INFO: starting gateway and postgres (first run pulls ~5 GB, please wait)"
 lab_compose up -d gateway postgres || { echo "FAIL: compose up"; save_logs lab-up-failed; exit 1; }
 echo "OK: containers started"
-# Speed: pull the Playwright image in the background while the gateway starts (otherwise the tests step pulls it).
-# Best effort: a failed pull only means the tests step pulls it itself.
-lab_compose --profile tests pull --quiet playwright >/dev/null 2>&1 &
+# Speed: build the test-runner image (docker/Dockerfile.tests, B15) in the background while the gateway starts.
+# Best effort: a failed build only means ci-tests.sh builds it itself (and shows the error).
+build_log="$(mktemp)"   # build output goes here (not hidden); printed below if the build fails
+lab_compose --profile tests build --quiet playwright >"$build_log" 2>&1 &
 pull_pid=$!
 
 failed=0
@@ -77,6 +78,7 @@ fi
 # If postgres already failed, skip the gateway wait (avoids a 2 x WAIT worst case).
 if ((failed == 0)); then wait_for "gateway console on port $PORT" console_answers || failed=1; fi
 
-wait "$pull_pid" || true
+wait "$pull_pid" || { echo "WARN: background image build failed (ci-tests.sh will retry); output:"; cat "$build_log"; }
+rm -f "$build_log"
 if ((failed)); then save_logs lab-up-failed; exit 1; fi
 echo "OK: lab is up"

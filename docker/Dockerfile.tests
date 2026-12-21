@@ -1,0 +1,25 @@
+# Test runner image: the official Playwright image (browsers inside) + the PINNED Akeyless CLI.
+# Why: the tests then do not install the CLI at run time. Build (from docker/):
+#   docker compose --env-file ../.env --profile tests build playwright
+# The build context is the repo root (see docker-compose.yml), so COPY paths below start at the repo root.
+# The tag MUST equal "@playwright/test" in playwright-ts/package.json (pinned exactly).
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+
+# One source for the pin: the version, the download URL and the sha256 are read from the install script,
+# so a CLI upgrade is edited in ONE place (scripts/install-akeyless-cli.sh). The script is only read here, never run.
+COPY scripts/install-akeyless-cli.sh /tmp/install-akeyless-cli.sh
+
+# The binary goes to /opt/tools/bin/akeyless: that is where the tests look (AKEYLESS_TOOLS_DIR=/opt/tools).
+# The download is checked against the pinned sha256 BEFORE it gets the execute bit; any mismatch fails the build.
+# No keys are used or stored here; profiles (which hold keys) are mounted at run time, never baked in.
+RUN set -eu; \
+    CLI_VERSION="$(sed -n 's/^CLI_VERSION="\(.*\)"$/\1/p' /tmp/install-akeyless-cli.sh)"; \
+    CLI_SHA256="$(sed -n 's/^CLI_SHA256="\(.*\)"$/\1/p' /tmp/install-akeyless-cli.sh)"; \
+    [ -n "$CLI_VERSION" ] && [ -n "$CLI_SHA256" ]; \
+    mkdir -p /opt/tools/bin; \
+    # NOTE: this URL duplicates the CLI_URL pattern of scripts/install-akeyless-cli.sh; keep both in sync.
+    curl --silent --show-error --fail --location --retry 3 --output /opt/tools/bin/akeyless \
+      "https://akeyless-cli.s3.us-east-2.amazonaws.com/cli/${CLI_VERSION}/cli-linux-amd64"; \
+    echo "${CLI_SHA256}  /opt/tools/bin/akeyless" | sha256sum --check --status; \
+    chmod 755 /opt/tools/bin/akeyless; \
+    rm /tmp/install-akeyless-cli.sh
