@@ -11,6 +11,7 @@ import * as allure from 'allure-js-commons';
 export async function describeTest(meta: {
   ids: string[]; // the test ids, for example ['B8-1.1', 'B8-1.5'] (shown as tags in the report)
   description: string;
+  stage?: 'UI' | 'CLI'; // which report stage; default UI
   area: string; // 'Login'; later 'Navigation', 'Items', 'Gateway'
   kind: 'Functional' | 'Negative';
   story: string;
@@ -20,10 +21,10 @@ export async function describeTest(meta: {
 }) {
   for (const id of meta.ids) await allure.tag(id);
   await allure.description(meta.description);
-  await allure.parentSuite('2. UI');
+  await allure.parentSuite(meta.stage === 'CLI' ? '3. CLI' : '2. UI');
   await allure.suite(meta.area);
   await allure.subSuite(meta.user ? `${meta.kind}: user ${meta.user}` : meta.kind);
-  await allure.epic('Akeyless Gateway console');
+  await allure.epic(meta.stage === 'CLI' ? 'Akeyless CLI' : 'Akeyless Gateway console');
   await allure.feature(meta.area);
   await allure.story(meta.story);
   await allure.severity(meta.severity ?? 'normal');

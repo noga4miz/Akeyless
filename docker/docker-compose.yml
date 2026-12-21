@@ -115,6 +115,8 @@ services:
       # B16: the second user ("builder"), same variable names as data/akeyless-users.json.
       AKEYLESS_BUILDER_ACCESS_ID: ${AKEYLESS_BUILDER_ACCESS_ID:-}
       AKEYLESS_BUILDER_ACCESS_KEY: ${AKEYLESS_BUILDER_ACCESS_KEY:-}
+      # B19.8: GitHub sets CI=true on the runner; passing it makes the CLI tests FAIL (not skip) when the CLI or a key is missing.
+      CI: ${CI:-}
       # Optional test file filter (set by scripts/ci-tests.sh for the login smoke run); empty = all tests.
       PW_ARGS: ${PW_ARGS:-}
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).

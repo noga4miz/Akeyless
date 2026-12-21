@@ -1,0 +1,227 @@
+{
+  "_comment": "B19: what the CLI tests run and expect (only data; the logic is in tests/cli/*.spec.ts). Every command was checked with `akeyless <command> --help`. Fake values only. User names are the keys of data/akeyless-users.json (restricted = the read-only 'reader').",
+  "auth": [
+    {
+      "id": "B19.1-1",
+      "title": "auth with a valid key returns a token (user restricted)",
+      "kind": "Functional",
+      "user": "restricted",
+      "exitCode": 0,
+      "jsonKeys": [
+        "token",
+        "expiration"
+      ]
+    },
+    {
+      "id": "B19.1-2",
+      "title": "auth with a valid key returns a token (user builder)",
+      "kind": "Functional",
+      "user": "builder",
+      "exitCode": 0,
+      "jsonKeys": [
+        "token",
+        "expiration"
+      ]
+    },
+    {
+      "id": "B19.2-1",
+      "title": "auth with a wrong key is refused (user restricted, fake key)",
+      "kind": "Negative",
+      "user": "restricted",
+      "accessKey": "ZmFrZWZha2VmYWtlZmFrZQ==",
+      "exitCode": 1,
+      "errorText": "401 Unauthorized, Error: AuthenticationFailed"
+    }
+  ],
+  "itemsRead": [
+    {
+      "id": "B19.3-1",
+      "title": "list-items of the test folder shows MySecret",
+      "kind": "Functional",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "list-items",
+        "--path",
+        "{folder}",
+        "--json",
+        "--jq-expression",
+        ".items[].item_name"
+      ],
+      "exitCode": 0,
+      "outputContains": "{folder}MySecret"
+    },
+    {
+      "id": "B19.3-2",
+      "title": "describe-item MySecret is a STATIC_SECRET",
+      "kind": "Functional",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "describe-item",
+        "--name",
+        "{folder}MySecret",
+        "--json"
+      ],
+      "exitCode": 0,
+      "jsonEquals": {
+        "item_type": "STATIC_SECRET"
+      }
+    },
+    {
+      "id": "B19.3-3",
+      "title": "describe-permissions of MySecret: the reader has only read and list",
+      "kind": "Functional",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "describe-permissions",
+        "--path",
+        "{folder}MySecret",
+        "--type",
+        "item",
+        "--json"
+      ],
+      "exitCode": 0,
+      "jsonEquals": {
+        "client_permissions": [
+          "read",
+          "list"
+        ]
+      }
+    },
+    {
+      "id": "B19.4-1",
+      "title": "get-secret-value of MySecret returns a value (length only, never shown)",
+      "kind": "Functional",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "get-secret-value",
+        "--name",
+        "{folder}MySecret"
+      ],
+      "exitCode": 0,
+      "minValueLength": 1
+    },
+    {
+      "id": "B19.5-1",
+      "title": "get-secret-value of a missing item is refused (404 NotFound)",
+      "kind": "Negative",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "get-secret-value",
+        "--name",
+        "{folder}NoSuchItem_{ts}"
+      ],
+      "exitCode": 1,
+      "outputContains": "404 Not Found, Error: NotFound"
+    }
+  ],
+  "permissions": [
+    {
+      "id": "B19.6-1",
+      "title": "the reader cannot create a Static Secret (401 UnauthorizedAccess)",
+      "area": "Permissions",
+      "story": "CLI reader is read-only",
+      "kind": "Negative",
+      "profile": "reader",
+      "exitCode": 1,
+      "outputContains": "401 Unauthorized, Error: UnauthorizedAccess",
+      "args": [
+        "create-secret",
+        "--name",
+        "{folder}PlaywrightSecret_{ts}",
+        "--value",
+        "fake-value-1"
+      ]
+    },
+    {
+      "id": "B19.6-2",
+      "title": "the reader cannot delete an item (401 UnauthorizedAccess)",
+      "area": "Permissions",
+      "story": "CLI reader is read-only",
+      "kind": "Negative",
+      "profile": "reader",
+      "exitCode": 1,
+      "outputContains": "401 Unauthorized, Error: UnauthorizedAccess",
+      "args": [
+        "delete-item",
+        "--name",
+        "{folder}PlaywrightSecret_{ts}"
+      ]
+    }
+  ],
+  "lifecycle": {
+    "id": "B19.7-1",
+    "title": "the builder creates, reads and deletes a Static Secret",
+    "steps": [
+      {
+        "id": "B19.7-1",
+        "title": "create-secret",
+        "kind": "Functional",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "create-secret",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}",
+          "--value",
+          "fake-value-1"
+        ],
+        "exitCode": 0
+      },
+      {
+        "id": "B19.7-1",
+        "title": "get-secret-value returns the 12 typed characters",
+        "kind": "Functional",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "get-secret-value",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}"
+        ],
+        "exitCode": 0,
+        "valueLength": 12
+      },
+      {
+        "id": "B19.7-1",
+        "title": "delete-item",
+        "kind": "Functional",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "delete-item",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}"
+        ],
+        "exitCode": 0
+      },
+      {
+        "id": "B19.7-1",
+        "title": "get-secret-value after the delete is refused (404 NotFound)",
+        "kind": "Negative",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "get-secret-value",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}"
+        ],
+        "exitCode": 1,
+        "outputContains": "404 Not Found, Error: NotFound"
+      }
+    ]
+  }
+}

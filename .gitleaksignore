@@ -1,0 +1,2 @@
+# Fake wrong key in the B19.2 negative CLI test data (not a real credential; history cannot be rewritten, branches are pushed).
+5d4a7420d840293dd100fa5db947efa6f195419a:playwright-ts/data/cli-commands.json:generic-api-key:25
