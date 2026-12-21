@@ -1,6 +1,6 @@
 # Allure report (called ONCE by ci.yml; Jenkins analogy: "generate HTML report" + "publish HTML report" in one shared pipeline).
 # Two jobs: `report` builds ONE Allure report from the raw results (Job Summary, artifact, PR comment with the link, NO secrets);
-# `publish` scans the built report, then pushes it to the gh-pages branch as runs/<run_id>/ (one report per run, newest 20 kept).
+# `publish` scans the built report, pushes it to the gh-pages branch as runs/<run_id>/ (newest 20 kept), then checks the URL answers.
 # The environment link is the clickable "button" on the run page (one per run, like a Jenkins build report link).
 # Whether the whole workflow runs (not cancelled, lab was ready, secret scan clean) is decided by the caller (ci.yml).
 name: Allure
@@ -72,7 +72,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./scripts/ci-summary.sh
         env:
-          SUMMARY_NOTE: "Allure report of this run: ${{ steps.url.outputs.url }} (works after the publish job has pushed it; artifact allure-report as backup; all runs: the site root)."
+          SUMMARY_NOTE: "Allure report of this run: ${{ steps.url.outputs.url }} (NOT live yet: it works only after the publish job and the Pages deployment finish, about 1-2 minutes after the run; the last step of the publish job checks that it answers; artifact allure-report as backup; all runs: the site root)."
       # Official Allure action: a PR comment (summary table + "full report" link) and a quality gate check.
       # Reads summary.json from the report folder. Only on pull_request (needs a PR number).
       - name: Allure PR comment
@@ -142,3 +142,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+      # Last step: the link is posted (PR comment, summary) BEFORE the push and the Pages deploy, which takes 30-90 s.
+      # Polls the URL until it answers 200 (up to 300 s, fits the 10 min job timeout); red step if it never does.
+      - name: Check report URL
+        run: ./scripts/ci-check-report-url.sh
+        env:
+          REPORT_URL: ${{ needs.report.outputs.url }}
