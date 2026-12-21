@@ -107,6 +107,21 @@
       ],
       "exitCode": 0,
       "minValueLength": 1
+    },
+    {
+      "id": "B19.5-1",
+      "title": "get-secret-value of a missing item is refused (404 NotFound)",
+      "kind": "Negative",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "get-secret-value",
+        "--name",
+        "{folder}NoSuchItem_{ts}"
+      ],
+      "exitCode": 1,
+      "outputContains": "404 Not Found, Error: NotFound"
     }
   ]
 }
