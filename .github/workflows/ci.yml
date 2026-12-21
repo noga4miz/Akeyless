@@ -34,6 +34,11 @@ jobs:
     steps:
       # Get the repo code onto the runner (like "checkout scm" in Jenkins).
       - uses: actions/checkout@v7        # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
+        with:
+          fetch-depth: 0                 # full history, so gitleaks can scan every commit of the PR
+      # Secret scan of the committed history (gitleaks, pinned Docker image, findings redacted).
+      # Same config as the pre-commit hook (.gitleaks.toml). Separate from the runtime scan of artifacts.
+      - run: ./scripts/ci-gitleaks.sh
       # Install Node (needed by "npm ci" and tsc inside the script).
       - uses: actions/setup-node@v7      # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
         with:
