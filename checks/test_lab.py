@@ -7,43 +7,26 @@ A check that cannot run yet (for example the Dynamic Secret) is SKIPPED, never "
 import json
 import os
 import re
-import subprocess
-from pathlib import Path
 
 import pytest
 
-from cli_helper import CLI, PROFILES, pinned_version
+from cli_helper import CLI, PROFILES, ROOT, load_env, pinned_version, run_logged, secret_values
 
-ROOT = Path(__file__).resolve().parent.parent
 NET = "akeyless-lab-net"
 
 
-def load_env():
-    """Read the repo-root .env into a dict (values stay in memory, never printed)."""
-    env = {}
-    for line in (ROOT / ".env").read_text().splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            k, v = line.split("=", 1)
-            env[k.strip()] = v.strip().strip('"\'')   # values may be quoted
-    return env
-
-
-ENV = load_env()
+ENV = load_env()   # one reader for .env (cli_helper); {} when the file is missing
 # Our workspace folder in Akeyless: taken from AKEYLESS_ITEM_NAME in .env (no personal name hard-coded).
-PATH = os.path.dirname(ENV["AKEYLESS_ITEM_NAME"])
+PATH = os.path.dirname(ENV.get("AKEYLESS_ITEM_NAME", ""))
 DYNAMIC_ITEM = f"{PATH}/lab-postgres-dynamic"  # real name created in the account
 PY = ROOT / "dynamic-secret/.venv/bin/python"  # the venv that has the SDK
-# Values that must never appear in files or output: every .env value whose NAME ends with KEY, PASSWORD or SECRET
-# (not names that merely contain "KEY", like AKEYLESS_ITEM_NAME, which is just a path).
-SECRET_VALUES = [v for k, v in ENV.items() if v and len(v) >= 8 and re.search("(KEY|PASSWORD|SECRET)$", k)]
+# Values that must never appear in files or output: the ONE rule set lives in cli_helper.secret_values().
+SECRET_VALUES = secret_values()
 
 
 def run(cmd, extra_env=None, timeout=120):
-    """Run a command, return (exit code, stdout+stderr). One helper for every check."""
-    # AKEYLESS_CLI_NON_INTERACTIVE: on a machine with no ~/.akeyless (CI runner) any CLI call starts a first-use wizard
-    env = {**os.environ, "AKEYLESS_CLI_NON_INTERACTIVE": "true", **(extra_env or {})}
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=ROOT, env=env)
-    return p.returncode, p.stdout + p.stderr
+    """Run a command, return (exit code, stdout+stderr). Every check uses it, so every command shows up masked in Allure."""
+    return run_logged(cmd, extra_env, timeout)
 
 
 def psql(user, password, sql):

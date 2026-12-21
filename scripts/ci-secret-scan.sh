@@ -6,6 +6,8 @@
 # LIMIT: PNG screenshots cannot be text-scanned (pixels, not text). They rely on the B7 field masking.
 # Usage:  scripts/ci-secret-scan.sh DIR [DIR...]      (missing dirs are skipped)
 # Env:    SCAN_NAMES = space-separated variable names to check (default: the 5 CI secrets).
+#         A value missing from the environment is read from the repo-root .env (written by ci-lab-up.sh), so the
+#         CI actions do not need the secrets passed again. The environment wins. SCAN_ENV_FILE overrides the path.
 # Output: "clean=true|false" to $GITHUB_OUTPUT (or stdout locally). Exit 1 when a value is found.
 # Fails closed: if NO secret has a usable value (all empty or shorter than 6 chars) it exits 1, clean=false.
 # Prints only the file path (and zip member) and the variable NAME that matched. Values shorter than 6 chars are
@@ -16,8 +18,15 @@ python3 -I - "$@" <<'PY'
 import base64, io, json, os, sys, urllib.parse, zipfile
 dirs = [d for d in sys.argv[1:] if os.path.isdir(d)]
 needles = {}  # name -> list of byte patterns
+file_vals = {}  # fallback values from the .env file (plain KEY=VALUE lines, never executed)
+env_path = os.environ.get("SCAN_ENV_FILE") or os.path.join(os.getcwd(), ".env")
+if os.path.isfile(env_path):
+    for line in open(env_path, encoding="utf-8", errors="replace"):
+        k, sep, val = line.rstrip("\r\n").partition("=")
+        if sep:
+            file_vals[k] = val.strip("\"'")
 for name in os.environ["SCAN_NAMES"].split():
-    v = os.environ.get(name, "")
+    v = os.environ.get(name) or file_vals.get(name, "")
     if len(v) < 6:
         print(f"::warning::scan: {name} is empty or shorter than 6 chars, not scanned")
         continue

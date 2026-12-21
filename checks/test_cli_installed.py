@@ -3,21 +3,17 @@
 Self-contained (no .env read) and read-only: no login, nothing created in Akeyless.
 Only names, paths and the version are logged or attached, never profile contents.
 """
-import os
 import re
-import subprocess
 
 import allure
-from cli_helper import CLI, INSTALLER, PROFILES, ROOT, pinned_version
+from cli_helper import CLI, INSTALLER, PROFILES, pinned_version, run_logged
 
 PINNED = pinned_version()   # single source of the pin: the install script (clear message if missing)
 
 
 def cli(*args):
-    """Run the repo-local CLI offline-safe commands; return (exit code, stdout+stderr)."""
-    p = subprocess.run([str(CLI), *args], capture_output=True, text=True, timeout=60, cwd=ROOT,
-                       env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "AKEYLESS_CLI_NON_INTERACTIVE": "true"})
-    return p.returncode, p.stdout + p.stderr
+    """Run the repo-local CLI offline-safe commands (shown masked in Allure); return (exit code, stdout+stderr)."""
+    return run_logged([CLI, *args])
 
 
 @allure.title("Akeyless CLI is installed (pinned version) and works")
