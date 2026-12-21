@@ -96,6 +96,7 @@ const VALUE_COMMANDS = ['get-secret-value', 'get-dynamic-secret-value', 'get-val
 // and JSON fields named token/key/secret/password (the "auth" output).
 function hide(text: string, extra: string[] = []): string {
   return maskSecrets(text, extra)
+    .replace(/acc-\w+/g, `acc-${MASK}`) // the account id in CLI error messages
     .replace(/(--(?:[\w-]*(?:key|password|token|secret)[\w-]*|access-id)[ =])\S+/gi, `$1${MASK}`)
     .replace(/("(?:[\w-]*(?:token|key|secret|password)[\w-]*)"\s*:\s*")[^"]*/gi, `$1${MASK}`);
 }

@@ -2,10 +2,11 @@ import created from '../data/static-secret-create.json';
 import { describeTest } from '../utils/allure-meta';
 import { expectedResult } from '../utils/users';
 import { cliReady, MASK, runCli } from '../utils/cli';
+import { TEST_FOLDER } from '../utils/test-folder';
 import { expect, test } from './fixtures';
 
-// Folder of the test objects: env AKEYLESS_TEST_FOLDER, else the default in the data file. Always with ONE trailing slash; the row shows it without.
-const location = (process.env.AKEYLESS_TEST_FOLDER || created.location).replace(/\/*$/, '/');
+// Folder of the test objects (utils/test-folder.ts). The Items row shows it without the trailing slash.
+const location = TEST_FOLDER;
 const locationShown = location.replace(/\/$/, '');
 
 // Area: Items, creating a Static Secret (B8.2, tests idea 3.1). WRITES, with the user's approval, ONLY an object this
