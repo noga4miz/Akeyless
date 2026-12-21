@@ -6,7 +6,7 @@ name: CI
 #  - pull_request to main: runs on the PR from the task branch BEFORE the merge 
 #    Never pull_request_target (it would give secrets to PR code). The repo is public: PRs from forks get
 #    NO secrets, so the guard below makes the env-and-tests job FAIL (red) there instead of a false green.
-#  - push to main: a merge into main runs CI again and publishes the report to GitHub Pages (allure-report.yml).
+#  - push to main: a merge into main runs CI again and publishes its report to the gh-pages branch (allure-report.yml).
 #    Without secrets the guard keeps the manual-run behavior there (green, SKIPPED); only pull_request goes red.
 # No schedule.
 on:
@@ -239,16 +239,20 @@ jobs:
   # composite action because publish needs job-level permissions and an environment.
   # needs gives success() by default, so a failed test job would skip it. !cancelled() lifts that: the report is
   # built after failed tests too. Skipped when ready != 'true' (guard skipped on a manual run, or red PR without secrets).
-  # No secrets are passed: the report stage needs none. A called workflow can only get permissions the caller
-  # grants, so the union of what its jobs need is set here.
+  # Only the five secrets are passed (explicitly, no "secrets: inherit"): the publish job scans the built report with
+  # them before it goes public. A called workflow can only get permissions the caller grants (union set here).
   report:
     name: allure report
     needs: env-and-tests
     if: ${{ !cancelled() && needs.env-and-tests.outputs.ready == 'true' && needs.env-and-tests.outputs.clean == 'true' }}
     permissions:
-      contents: read
-      pages: write          # publish: deploy to GitHub Pages
-      id-token: write       # publish: deploy-pages proves where the site came from
+      contents: write       # publish: push to the gh-pages branch
       pull-requests: write  # allure-action: PR comment
       checks: write         # allure-action: quality gate check
     uses: ./.github/workflows/allure-report.yml
+    secrets:
+      AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+      AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+      AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+      AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}

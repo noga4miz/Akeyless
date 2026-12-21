@@ -51,9 +51,9 @@ check_typescript() {
 
 # 4. Python syntax check (compile only, nothing is executed).
 #    Bytecode goes to a temp dir so no __pycache__ is left in the repo.
-#    Note: a glob with no .py files in a folder would make this step fail (both have files today).
+#    Note: a glob with no .py files in a folder would make this step fail (all three have files today).
 check_python() {
-  PYTHONPYCACHEPREFIX="$(mktemp -d)" python3 -m py_compile checks/*.py dynamic-secret/*.py
+  PYTHONPYCACHEPREFIX="$(mktemp -d)" python3 -m py_compile checks/*.py dynamic-secret/*.py scripts/*.py
 }
 
 step "workflow YAML parses"      check_yaml
