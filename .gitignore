@@ -14,4 +14,4 @@ allure-report/
 allure-raw/
 
 # Repo-local CLI binary and its profiles (contain access keys): never commit
-.tools/
+.tools

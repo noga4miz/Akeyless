@@ -9,6 +9,8 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 export default defineConfig({
   testDir: '.',
+  // Once before all tests: links the CLI profiles into the CLI profile folder; its returned function removes them at the end.
+  globalSetup: './utils/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
@@ -52,6 +54,13 @@ export default defineConfig({
     {
       name: 'negative',
       testMatch: /tests\/.*-negative\.spec\.ts/,
+    },
+    // B19: Akeyless CLI tests. No browser, no login: the tests only run the CLI (utils/cli.ts), so no screenshot or trace.
+    //   npx playwright test --project=cli
+    {
+      name: 'cli',
+      testMatch: /tests\/cli\/.*\.spec\.ts/,
+      use: { screenshot: 'off' as const, trace: 'off' as const },
     },
   ],
 });

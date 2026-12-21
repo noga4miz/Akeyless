@@ -4,6 +4,10 @@ import { expectedResult } from '../utils/users';
 import { cliReady, MASK, runCli } from '../utils/cli';
 import { expect, test } from './fixtures';
 
+// Folder of the test objects: env AKEYLESS_TEST_FOLDER, else the default in the data file. Always with ONE trailing slash; the row shows it without.
+const location = (process.env.AKEYLESS_TEST_FOLDER || created.location).replace(/\/*$/, '/');
+const locationShown = location.replace(/\/$/, '');
+
 // Area: Items, creating a Static Secret (B8.2, tests idea 3.1). WRITES, with the user's approval, ONLY an object this
 // test creates itself (name PlaywrightSecret_<timestamp>) and the fixture "registerSecretCleanup" deletes it afterwards, also after a failure.
 // The restricted user must not create (skipped here, the refusal is tested in B8.4). The second check outside the UI is B8.3.
@@ -20,12 +24,12 @@ test('B8.2-1 Items: create a Static Secret and find it by name', async ({ logged
   expectedResult('B8.2-1', account.userName);
 
   registerSecretCleanup(); // before anything is created
-  await itemsPage.createAndShowStaticSecret(secretName, created.location, created.value);
+  await itemsPage.createAndShowStaticSecret(secretName, location, created.value);
 
   await itemsPage.open();
   await itemsPage.filterByName(secretName);
   await itemsPage.expectRowShown(secretName);
-  await itemsPage.expectRowLocation(secretName, created.locationShown);
+  await itemsPage.expectRowLocation(secretName, locationShown);
 });
 
 // B8.3: the same secret seen WITHOUT the UI. CLI "get-secret-value" with the builder profile; the value is compared in code
@@ -43,10 +47,10 @@ test('B8.3-1 Items: the created Static Secret has the typed value in the CLI', a
   test.skip(!cliReady(created.cliProfile), 'the Akeyless CLI or its profile is missing (run scripts/install-akeyless-cli.sh)');
 
   registerSecretCleanup();
-  await itemsPage.createAndShowStaticSecret(secretName, created.location, created.value);
+  await itemsPage.createAndShowStaticSecret(secretName, location, created.value);
 
-  await test.step(`CLI: akeyless get-secret-value --name ${created.location}${secretName} --profile ${created.cliProfile}`, async () => {
-    const r = runCli(['get-secret-value', '--name', created.location + secretName], created.cliProfile);
+  await test.step(`CLI: akeyless get-secret-value --name ${location}${secretName} --profile ${created.cliProfile}`, async () => {
+    const r = runCli(['get-secret-value', '--name', location + secretName], created.cliProfile);
     const same = r.code === 0 && r.stdout === created.value;
     // The value itself is never attached: only the verdict and masked placeholders.
     await test.info().attach('expected (masked)', { body: MASK, contentType: 'text/plain' });
@@ -69,7 +73,7 @@ test('B8.4-1 Items: the restricted user cannot create a Static Secret', async ({
   expectedResult('B8.4-1', account.userName);
 
   await itemsPage.openStaticSecretForm();
-  await itemsPage.fillStaticSecret(secretName, created.location, created.value);
+  await itemsPage.fillStaticSecret(secretName, location, created.value);
   await itemsPage.expectCreateRefused(created.deniedMessage);
   await itemsPage.open();
   await itemsPage.filterByName(secretName);

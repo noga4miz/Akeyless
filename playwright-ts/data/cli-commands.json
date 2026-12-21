@@ -1,0 +1,4 @@
+{
+  "_comment": "B19: what the CLI tests run and expect (only data; the logic is in tests/cli/*.spec.ts). Filled step by step (B19.1 ...). Every command was checked with `akeyless <command> --help`. Fake values only.",
+  "auth": []
+}

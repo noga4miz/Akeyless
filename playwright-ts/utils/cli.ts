@@ -26,24 +26,36 @@ export function maskSecrets(text: string, extra: string[] = []): string {
     .reduce((t, v) => t.split(v).join(MASK), text);
 }
 
-// Runs the CLI with one profile. The CLI reads profiles only from ~/.akeyless/profiles (a throwaway HOME did not work),
-// so for the call a LINK to the repo profile file is made there (nothing copied) and removed afterwards, but only if we made it.
+// The CLI reads profiles only from <home of the OS user>/.akeyless/profiles (a throwaway HOME did not work). In a container
+// $HOME can differ from that home (HOME=/tmp), so the home comes from the passwd entry, like the CLI does.
+const PROFILE_DIR = path.join(os.userInfo().homedir, '.akeyless/profiles');
+
+// Runs ONCE before all tests (globalSetup, like a session-scoped pytest fixture): for every profile file in the tools folder
+// a LINK is made in the CLI profile folder (nothing copied). A real file that is already there (container: copied by compose) is left alone.
+// Returns the undo function (globalSetup may return its teardown): it removes exactly the links made here, so no link stays behind.
+// Why not inside runCli: parallel workers made and removed the same link at the same time (race).
+export function linkProfiles(): () => void {
+  const made: string[] = [];
+  const dir = path.join(TOOLS, 'profiles');
+  if (fs.existsSync(dir)) {
+    fs.mkdirSync(PROFILE_DIR, { recursive: true });
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.toml'))) {
+      const link = path.join(PROFILE_DIR, file);
+      if (fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) fs.rmSync(link); // a leftover link of a killed run
+      if (fs.existsSync(link)) continue; // a real file: not ours, never touched
+      fs.symlinkSync(path.join(dir, file), link);
+      made.push(link);
+    }
+  }
+  return () => made.forEach((link) => fs.rmSync(link, { force: true }));
+}
+
+// Runs the CLI with one profile (the link is made by linkProfiles, this function only reads).
 // Secrets never reach the command line: the profile file holds them.
 export function runCli(args: string[], profile: string): { code: number; stdout: string; stderr: string } {
-  const dir = path.join(os.homedir(), '.akeyless/profiles');
-  const link = path.join(dir, `${profile}.toml`);
-  const made = !fs.existsSync(link);
-  if (made) {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.symlinkSync(path.join(TOOLS, 'profiles', `${profile}.toml`), link);
-  }
-  try {
-    const r = spawnSync(CLI, [...args, '--profile', profile], {
-      encoding: 'utf8',
-      env: { ...process.env, AKEYLESS_CLI_NON_INTERACTIVE: 'true' },
-    });
-    return { code: r.status ?? 1, stdout: (r.stdout ?? '').trim(), stderr: (r.stderr ?? '').trim() };
-  } finally {
-    if (made) fs.rmSync(link, { force: true });
-  }
+  const r = spawnSync(CLI, [...args, '--profile', profile], {
+    encoding: 'utf8',
+    env: { ...process.env, AKEYLESS_CLI_NON_INTERACTIVE: 'true' },
+  });
+  return { code: r.status ?? 1, stdout: (r.stdout ?? '').trim(), stderr: (r.stderr ?? '').trim() };
 }
