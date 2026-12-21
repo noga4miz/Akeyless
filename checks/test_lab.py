@@ -84,7 +84,7 @@ def test_playwright_container_matches_package_version():
     code, out = run(["docker", "compose", "-f", "docker/docker-compose.yml", "--env-file", ".env",
                      "--profile", "tests", "config", "--services"])
     assert code == 0 and "playwright" in out.split()
-    for f in ["auth/login.setup.ts", "auth/paths.ts", "pages/LoginPage.ts", "playwright.config.ts"]:
+    for f in ["utils/users.ts", "tests/fixtures.ts", "pages/LoginPage.ts", "playwright.config.ts"]:
         assert (ROOT / "playwright-ts" / f).is_file(), f
 
 
