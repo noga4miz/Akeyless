@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import dotenv from 'dotenv';
 import path from 'path';
-import { STATE_FILE } from './auth/paths';
+import { userNames } from './utils/users';
 
 // The .env file lives in the repo root (shared by all tasks), one folder above this file.
 // Variables already set (container env, CI secrets) win over the file.
@@ -30,19 +30,20 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
-    // 1) Logs in and saves the session. Automatic trace/screenshot/video are off here: they would record
-    //    the typed key. Only the masked step pictures taken by evidence() are made.
+    // One project per user from data/akeyless-users.json (restricted, builder): the same functional tests run
+    // for each user (like a parametrized fixture in pytest). "userName" is read by tests/fixtures.ts.
+    // The tests type the real key and open the avatar menu (shows the Access ID), so the automatic
+    // screenshot and trace are off; only the masked step pictures are kept. No saved login state:
+    // Sign Out ends the token on the server, so every test logs in by itself.
+    ...userNames().map((name) => ({
+      name,
+      testMatch: /tests\/login\.spec\.ts/,
+      use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
+    })),
+    // Negative tests that need no user: they run once, with the automatic screenshot (only fake values are typed).
     {
-      name: 'setup',
-      testMatch: /auth\/login\.setup\.ts/,
-      use: { trace: 'off', screenshot: 'off', video: 'off' },
-    },
-    // 2) The tests, starting already logged in. "dependencies" = setup always runs first.
-    {
-      name: 'chromium',
-      testMatch: /tests\/.*\.spec\.ts/,
-      dependencies: ['setup'],
-      use: { storageState: STATE_FILE },
+      name: 'negative',
+      testMatch: /tests\/.*-negative\.spec\.ts/,
     },
   ],
 });

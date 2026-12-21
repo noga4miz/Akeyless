@@ -5,40 +5,36 @@ The tests that exist today. Last update: 2026-12-20, branch `akeyless/B7-ui-logi
 Run (from `docker/`): `docker compose --env-file ../.env --profile tests run --rm playwright`
 Report: `playwright-ts/playwright-report/index.html` (`npm run report`).
 
-Last result: 2026-12-20, in the container: 2 passed (setup + chromium), exit 0. `tsc --noEmit` ok on the host. Secret scan of `playwright-report/` and `test-results/` on the host: clean.
-
 ## Screenshot helper
 
 `playwright-ts/utils/evidence.ts`: `evidence(page, testInfo, name, mask[])` takes a named screenshot with a mask over the given locators and attaches it to the HTML report (`testInfo.attach`). `LoginPage.secretFields()` returns the Access ID and Access Key textboxes; they are masked in every login screenshot, whatever the input type.
 
-## 1. Setup: login with Access Key and save the session
+## Structure (B16, 2026-12-21)
 
-- File: `playwright-ts/auth/login.setup.ts`, test "login with Access Key and save the session".
-- Assertions (`expectLoggedIn`): the URL matches `/console/home`; the link "Items" is visible; the button "Sign in" is hidden.
-- Steps with screenshots:
-  1. Login page opened
-  2. Access Key tab selected
-  3. Access ID and Access Key filled (both fields masked)
-  4. Sign in clicked, home page shown
-- Trace is OFF in this project, because a trace would record the typed key. Video is off.
-- Result: passed (2026-12-20, container).
+Two Playwright projects, one per user of `data/akeyless-users.json` (`restricted`, `builder`), run the same functional spec; a third project `negative` runs the negative spec once. No setup project and no saved login state: every test logs in by itself (Sign Out ends the token on the server).
 
-## 2. B8-1.1 login: saved session opens the console home page
+Allure tree (set centrally in `playwright-ts/utils/allure-meta.ts`):
 
-- File: `playwright-ts/tests/login.spec.ts` (this was the old test "saved session opens the console home page").
-- Assertions: the same three as above.
-- Result: passed earlier (2026-12-20, container); the renamed version is written and reviewed (PASS), CI run pending.
+```
+2. UI
+  Login
+    Functional: user restricted   B8-1.1 + B8-1.5 E2E
+    Functional: user builder      B8-1.1 + B8-1.5 E2E
+    Negative                      B8-1.2 wrong key (once)
+```
 
-## 3. B8-1.2 login: wrong key is rejected (negative)
+Expected result per test and user: `playwright-ts/data/expected-by-user.json` (`pass` | `denied` | `skip` with a reason), read by `expectedResult()` in `playwright-ts/utils/users.ts`. Today every cell is `pass`. `denied` is for permission checks (the test asserts the refusal), `skip` only when a test does not apply to a user. Fake values of the wrong-key test: `playwright-ts/data/invalid-credentials.json`.
 
-- File: `playwright-ts/tests/login.spec.ts`. A well-formed unknown Access ID with a wrong key (fake values only) must not start a session: the login page stays and shows "Authentication failed.".
-- Result: written and reviewed (PASS), CI run pending.
+Last result: 2026-12-21, container, 3 passed (2 users + 1 negative), about 8 s, exit 0, twice. CI time: one more login per run (two users), a few seconds.
 
-## 4. B8-1.5 Sign Out
+## 1. B8-1.1 + B8-1.5 login, session persists, Sign Out (E2E), per user
 
-- File: `playwright-ts/tests/logout.spec.ts`. After Sign Out, `/console/home` returns to the login page.
-- Finding: Sign Out ends the token on the server, so the saved session is no longer valid afterwards.
-- Result: written and reviewed (PASS), CI run pending.
+- File: `playwright-ts/tests/login.spec.ts` (one test, four `test.step`s): login; session persists after a new page load (B8-1.1); Sign Out returns to the login page; `/console/home` by URL shows the login page (B8-1.5).
+- Automatic screenshot and trace are off for the user projects (the key is typed, the avatar menu shows the Access ID); masked step pictures are kept.
+
+## 2. B8-1.2 login: wrong key is rejected (negative, once)
+
+- File: `playwright-ts/tests/login-negative.spec.ts`. A well-formed unknown Access ID with a wrong key (fake values from `data/invalid-credentials.json`) must not start a session: the login page stays and shows "Authentication failed.".
 
 ## Planned only (not written)
 
@@ -47,7 +43,7 @@ Last result: 2026-12-20, in the container: 2 passed (setup + chromium), exit 0. 
 
 ## Open
 
-- Step pictures verified (2026-12-20, container run, 2 passed): both smoke pictures show the drawn Home page (sidebar Items, Gateways, Products Overview); the setup test has 4 pictures with both credential fields masked in steps 2 and 3.
+- Navigation (one data-driven test), Items + static secret and Gateway are separate areas from the tests ideas page; they get their own spec files when written (see Tests to add).
 
 ## Tests to add (not implemented yet)
 

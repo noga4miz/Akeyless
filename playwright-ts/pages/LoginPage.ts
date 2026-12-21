@@ -41,8 +41,9 @@ export class LoginPage {
 
   // ---- Whole actions for the tests (each one is a named report step with a screenshot) ----
 
-  async openConsoleWithSavedSession() {
-    await step(this.page, 'Open the console home page with the saved session', async () => {
+  // Session persistence: opening the home page directly (a new page load) must not ask for a login again.
+  async openConsoleHome() {
+    await step(this.page, 'Open the console home page by URL (new page load)', async () => {
       await this.page.goto('/console/home');
       // Wait until the SPA has drawn the page, otherwise the picture is blank.
       await expect(loc(this.page, 'nav.items')).toBeVisible();
@@ -75,16 +76,6 @@ export class LoginPage {
       await expect(loc(this.page, 'login.signIn')).toBeVisible();
       await expect(this.page).not.toHaveURL(/\/console\/home/);
       await expect(loc(this.page, 'nav.items')).toBeHidden();
-    }, this.secretFields());
-  }
-
-  // Fresh login with the key from .env / CI secrets (read inside, never printed). Used where the test must not
-  // touch the shared saved session (Sign Out ends the token on the server).
-  async signInWithEnvKey() {
-    await step(this.page, 'Type the Access ID and Access Key from the environment (values hidden), click Sign in', async () => {
-      await this.fillCredentials(process.env.AKEYLESS_ACCESS_ID ?? '', process.env.AKEYLESS_ACCESS_KEY ?? '');
-      await this.signIn();
-      await this.expectLoggedIn();
     }, this.secretFields());
   }
 

@@ -1,40 +1,47 @@
 import { describeTest } from '../utils/allure-meta';
+import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
 
-// Area: Login and session (tests ideas, section 1). Thin tests: only calls to page functions.
-// B8-1.3 (empty fields) and B8-1.4 (protected page without a session) are planned only, not written yet.
-
-// B8-1.1 Login + session persistence: the session saved by auth/login.setup.ts opens the console without the login form.
-// If this fails, the login itself or the saved session is broken; check the trace in the HTML report.
-test('B8-1.1 login: saved session opens the console home page', async ({ loginPage }) => {
+// Area: Login and session (tests ideas, section 1), FUNCTIONAL. Runs once per user: one Playwright project per
+// user (playwright.config.ts), so the Allure report shows "Functional: user restricted" and "user builder".
+// Thin test: only calls to page functions. The expected result per user is read from data/expected-by-user.json.
+//
+// ONE end-to-end test, with the old ids kept in the steps:
+//   B8-1.1 session persists   B8-1.5 Sign Out returns to the login page.
+// It logs in by itself (never a saved state): Sign Out ends the token on the server, so a shared saved session
+// would break other tests of the same user.
+// Automatic screenshot and trace are off for these projects (config): the test types the real key and the
+// avatar menu shows the Access ID. Only the masked pictures of the page functions are kept.
+test('B8-1.1 + B8-1.5 login, session persists, Sign Out (E2E)', async ({ loginPage, consolePage, account }) => {
   await describeTest({
-    id: 'B8-1.1',
-    description: 'The session saved by the setup project opens the console home page without the login form.',
-    feature: 'Login',
-    story: 'Saved session',
+    ids: ['B8-1.1', 'B8-1.5'],
+    description:
+      'Fresh login with the Access Key, the session survives a new page load, Sign Out in the avatar menu returns to the ' +
+      'login page, and opening /console/home directly shows the login page again.',
+    area: 'Login',
+    kind: 'Functional',
+    story: 'Login and logout',
+    user: account.userName,
     severity: 'critical',
   });
+  expectedResult('B8-1.1', account.userName); // 'pass' for every user today; skips the test if the map says 'skip'
+  expectedResult('B8-1.5', account.userName);
 
-  await loginPage.openConsoleWithSavedSession();
-  await loginPage.expectSessionIsLoggedIn();
-});
-
-test.describe('without a session', () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-
-  // B8-1.2 Wrong key (negative). Fake values only. The message was taken from a real run (gateway 5.9.0).
-  test('B8-1.2 login with a wrong key is refused', async ({ loginPage }) => {
-    await describeTest({
-      id: 'B8-1.2',
-      description: 'A well-formed but unknown Access ID with a wrong key must not start a session: the login page stays and shows "Authentication failed.".',
-      feature: 'Login',
-      story: 'Wrong key',
-      severity: 'critical',
-    });
-
+  await test.step('Login (B8-1.1)', async () => {
     await loginPage.openAccessKeyLogin();
-    await loginPage.signInWith('p-abcdefghijkl', 'fake-wrong-key');
-    await loginPage.expectMessage('Authentication failed.');
-    await loginPage.expectStillOnLoginPage();
+    await loginPage.signInWith(account.accessId, account.accessKey);
+    await loginPage.expectSessionIsLoggedIn();
+  });
+  await test.step('Session persists after a new page load (B8-1.1)', async () => {
+    await loginPage.openConsoleHome();
+    await loginPage.expectSessionIsLoggedIn();
+  });
+  await test.step('Sign Out returns to the login page (B8-1.5)', async () => {
+    await consolePage.signOutViaAvatarMenu();
+    await loginPage.expectLoginPageShown();
+  });
+  await test.step('The console home page is no longer open without a session (B8-1.5)', async () => {
+    await consolePage.openHomePageByUrl();
+    await loginPage.expectLoginPageShown();
   });
 });
