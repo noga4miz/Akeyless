@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from cli_helper import CLI, PROFILES, pinned_version
+
 ROOT = Path(__file__).resolve().parent.parent
 NET = "akeyless-lab-net"
 
@@ -89,10 +91,9 @@ def test_playwright_container_matches_package_version():
 # ---------- Akeyless CLI (B10.15: installed by scripts/install-akeyless-cli.sh into .tools/) ----------
 def test_cli_is_installed_with_the_pinned_version():
     """The repo-local CLI exists and its version equals CLI_VERSION in the install script (single source of the pin)."""
-    pinned = re.search(r'^CLI_VERSION="([^"]+)"', (ROOT / "scripts/install-akeyless-cli.sh").read_text(), re.M).group(1)
-    cli = ROOT / ".tools/bin/akeyless"
-    assert cli.is_file(), "run: bash scripts/install-akeyless-cli.sh"
-    code, out = run([str(cli), "--version"])
+    pinned = pinned_version()
+    assert CLI.is_file(), "run: bash scripts/install-akeyless-cli.sh"
+    code, out = run([str(CLI), "--version"])
     print("CLI version output:", out.strip())   # logged on purpose: the version is not a secret
     assert code == 0 and re.match(rf"Version: {re.escape(pinned)}(\.|$)", out.strip()), out
 
@@ -100,7 +101,7 @@ def test_cli_is_installed_with_the_pinned_version():
 @pytest.mark.parametrize("profile", ["reader", "builder"])
 def test_cli_profile_files_exist(profile):
     """The install script made one profile per user; only the file names are checked, never the content."""
-    f = ROOT / ".tools/profiles" / f"{profile}.toml"
+    f = PROFILES / f"{profile}.toml"
     assert f.is_file(), f"profile {profile} missing: check the credentials in .env and run scripts/install-akeyless-cli.sh"
 
 
