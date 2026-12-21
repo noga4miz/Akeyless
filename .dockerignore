@@ -1,0 +1,11 @@
+# Keep the build context small and free of secrets (the Dockerfile only needs scripts/).
+.env
+.env.*
+!.env.example
+.git
+.tools
+node_modules
+**/node_modules
+**/test-results
+**/playwright-report
+**/allure-results

@@ -82,8 +82,12 @@ services:
   #   docker compose --env-file ../.env --profile tests run --rm playwright
   playwright:
     profiles: ["tests"]
-    # Official image; browsers are inside. Tag MUST equal "@playwright/test" in playwright-ts/package.json.
-    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    # B15: built from docker/Dockerfile.tests = the official Playwright image (tag equals "@playwright/test" in
+    # playwright-ts/package.json) + the pinned Akeyless CLI at /opt/tools/bin. Build: docker compose ... --profile tests build playwright
+    build:
+      context: ..                       # repo root (the Dockerfile reads scripts/install-akeyless-cli.sh for the pin)
+      dockerfile: docker/Dockerfile.tests
+    image: akeyless-lab-playwright:v1.66.1-cli1.158.0   # TODO: bump the cli part when the pin in the script changes
     container_name: akeyless-lab-playwright
     # Run as the host user (uid 1000 = the image's pwuser) so reports are not owned by root.
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
@@ -95,8 +99,9 @@ services:
     volumes:
       # The project folder from the host: code in, report/test-results/auth state out (they survive the container).
       - ../playwright-ts:/work
-      # B10.15: the Akeyless CLI and its profiles, installed on the host by scripts/install-akeyless-cli.sh (read-only here).
-      - ../.tools:/opt/tools:ro
+      # B15: the CLI binary is inside the image (/opt/tools/bin); only the profiles (they hold keys) are mounted from the host,
+      # created by scripts/install-akeyless-cli.sh (read-only here).
+      - ../.tools/profiles:/opt/tools/profiles:ro
       # B16: the user list (names of env variables only, no keys). The tests read it as ../data from /work, i.e. /data.
       - ../data:/data:ro
     environment:
@@ -133,7 +138,7 @@ services:
       - -c
       - |
         export PATH="/opt/tools/bin:$$PATH"
-        [ -x /opt/tools/bin/akeyless ] || echo "WARN: /opt/tools/bin/akeyless is missing (run scripts/install-akeyless-cli.sh); CLI checks will fail or skip"
+        [ -x /opt/tools/bin/akeyless ] || echo "WARN: /opt/tools/bin/akeyless is missing (rebuild the image: docker compose ... build playwright); CLI checks will fail or skip"
         CLI_HOME="$$(getent passwd "$$(id -u)" | cut -d: -f6)"
         if [ -d /opt/tools/profiles ]; then
           mkdir -p "$$CLI_HOME/.akeyless" && cp -r /opt/tools/profiles "$$CLI_HOME/.akeyless/" \
