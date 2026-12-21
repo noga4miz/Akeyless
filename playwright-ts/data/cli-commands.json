@@ -157,5 +157,71 @@
         "{folder}PlaywrightSecret_{ts}"
       ]
     }
-  ]
+  ],
+  "lifecycle": {
+    "id": "B19.7-1",
+    "title": "the builder creates, reads and deletes a Static Secret",
+    "steps": [
+      {
+        "id": "B19.7-1",
+        "title": "create-secret",
+        "kind": "Functional",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "create-secret",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}",
+          "--value",
+          "fake-value-1"
+        ],
+        "exitCode": 0
+      },
+      {
+        "id": "B19.7-1",
+        "title": "get-secret-value returns the 12 typed characters",
+        "kind": "Functional",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "get-secret-value",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}"
+        ],
+        "exitCode": 0,
+        "valueLength": 12
+      },
+      {
+        "id": "B19.7-1",
+        "title": "delete-item",
+        "kind": "Functional",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "delete-item",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}"
+        ],
+        "exitCode": 0
+      },
+      {
+        "id": "B19.7-1",
+        "title": "get-secret-value after the delete is refused (404 NotFound)",
+        "kind": "Negative",
+        "area": "Items",
+        "story": "CLI secret lifecycle",
+        "profile": "builder",
+        "args": [
+          "get-secret-value",
+          "--name",
+          "{folder}PlaywrightSecret_{ts}"
+        ],
+        "exitCode": 1,
+        "outputContains": "404 Not Found, Error: NotFound"
+      }
+    ]
+  }
 }

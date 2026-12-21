@@ -17,30 +17,24 @@ export type CliCase = {
   outputContains?: string; // text that must be in stdout or stderr (placeholders allowed)
   jsonEquals?: Record<string, unknown>; // top-level JSON fields of stdout that must equal these values
   minValueLength?: number; // get-secret-value: the value must have at least this many characters (the value itself is never shown)
+  valueLength?: number; // get-secret-value: the value must have exactly this many characters
 };
 
 const fill = (text: string, ts: number) => text.replaceAll('{folder}', TEST_FOLDER).replaceAll('{ts}', String(ts));
 
-// ts: the number for {ts}; a test that must clean up afterwards passes its own, so it knows the names that were used.
-export async function runCase(c: CliCase, ts = Date.now()) {
-  const expected = [
-    `exit code ${c.exitCode}`,
-    c.outputContains && `text: ${fill(c.outputContains, ts)}`,
-    c.jsonEquals && `JSON: ${JSON.stringify(c.jsonEquals)}`,
-    c.minValueLength && `value length >= ${c.minValueLength}`,
-  ].filter(Boolean).join(', ');
-  await describeTest({
-    ids: [c.id],
-    description: `Runs "akeyless ${c.args[0]}" with the ${c.profile} profile. Expected: ${expected}.`,
-    stage: 'CLI',
-    area: c.area,
-    kind: c.kind,
-    story: c.story,
-    user: c.profile,
-  });
-  requireCli(c.profile);
+// The expected result in words, for the report.
+const expectedText = (c: CliCase, ts: number) => [
+  `exit code ${c.exitCode}`,
+  c.outputContains && `text: ${fill(c.outputContains, ts)}`,
+  c.jsonEquals && `JSON: ${JSON.stringify(c.jsonEquals)}`,
+  c.minValueLength && `value length >= ${c.minValueLength}`,
+  c.valueLength && `value length ${c.valueLength}`,
+].filter(Boolean).join(', ');
 
-  const r = await runCliStep(`CLI: akeyless ${c.args[0]} (profile ${c.profile})`, c.args.map((a) => fill(a, ts)), expected, c.profile);
+// Runs one row as one report step and checks the result (exit code, text, JSON fields, value length). Used by runCase and by multi-step tests.
+export async function runRow(c: CliCase, ts: number, title = `CLI: akeyless ${c.args[0]} (profile ${c.profile})`) {
+  const expected = expectedText(c, ts);
+  const r = await runCliStep(title, c.args.map((a) => fill(a, ts)), expected, c.profile);
 
   expect(r.code, 'exit code').toBe(c.exitCode);
   if (c.outputContains) expect(r.stdout + '\n' + r.stderr, 'the output text').toContain(fill(c.outputContains, ts));
@@ -49,4 +43,20 @@ export async function runCase(c: CliCase, ts = Date.now()) {
     for (const [key, value] of Object.entries(c.jsonEquals)) expect(json[key], `JSON field ${key}`).toEqual(value);
   }
   if (c.minValueLength) expect(r.stdout.length, 'value length').toBeGreaterThanOrEqual(c.minValueLength);
+  if (c.valueLength) expect(r.stdout.length, 'value length').toBe(c.valueLength);
+}
+
+// A test with ONE row. ts: the number for {ts}; a test that must clean up afterwards passes its own, so it knows the names used.
+export async function runCase(c: CliCase, ts = Date.now()) {
+  await describeTest({
+    ids: [c.id],
+    description: `Runs "akeyless ${c.args[0]}" with the ${c.profile} profile. Expected: ${expectedText(c, ts)}.`,
+    stage: 'CLI',
+    area: c.area,
+    kind: c.kind,
+    story: c.story,
+    user: c.profile,
+  });
+  requireCli(c.profile);
+  await runRow(c, ts);
 }
