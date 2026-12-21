@@ -448,6 +448,12 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Open TODO: verify on the first red run that the evidence uploads after a failed UI test (`job.status` inside a composite action).
 - New agent rule (ci-cd): "One YAML per topic".
 
+## 2026-12-21 - B10 closed, B14 redefined
+- B10 DONE: PR #4 merged into `main` (merge commit `2d9f6dd`); B10.9 and B10.15 done. Final CI run 50800283486 fully green (lint, env and tests, allure build, publish); pr-reviewer: 0 leaks.
+- CI failure 1, run 50763503231: the first-use wizard of the Akeyless CLI aborted `akeyless configure` on a clean runner. Fix `f5c96fd`: `AKEYLESS_CLI_NON_INTERACTIVE=true` in `scripts/install-akeyless-cli.sh`.
+- CI failure 2, run 50799365678: the same wizard inside the `run()` helper of `checks/test_lab.py`. Fix `a02ffb2`: pass the variable to the CLI calls. Lesson: set the non-interactive variable everywhere the CLI is called on a clean machine.
+- B14 is now "test that the Akeyless CLI is installed and works" (branch `akeyless/B14-cli-installed-check`, new file `checks/test_cli_installed.py`, Allure stage "1. Environment"). Status: in progress; local check passes; review and CI run pending. The old B14 (Dockerfile for the tests) is now B15 (approved, not started).
+
 ## 2026-12-21 - B8 UI login and session tests (3 tests)
 - Branch `akeyless/B8-ui-static-secret`, worktree `/home/ubuntu/Akeyless-B8`, not committed yet.
 - Scope: tests-ideas section 1 has 5 ideas; by user decision it was cut from 5 to 3: B8-1.1 (saved session opens home), B8-1.2 (wrong key shows "Authentication failed.", fake values), B8-1.5 (Sign Out). B8-1.3 (empty fields) and B8-1.4 (protected page without session) are planned only.

@@ -92,10 +92,19 @@ jobs:
           # TODO: verify gateway behavior when the same Access ID + cluster name re-registers each run
           cluster-name: ${{ vars.CLUSTER_NAME || 'ci-lab' }}
 
-      # Environment, part 2: pytest checks. !cancelled() + up succeeded: run even if an earlier stage failed, never if the lab did not start.
+      # Environment, part 2: the Akeyless CLI + profiles (needed by the CLI tests, mounted into the Playwright container).
+      # Reads the keys from the .env written by "up", so no secrets are passed. Before the checks and the tests.
+      - name: Install Akeyless CLI
+        id: cli
+        if: steps.guard.outputs.ready == 'true' && steps.up.outcome == 'success'
+        uses: ./.github/actions/env
+        with:
+          step: cli
+
+      # Environment, part 3: pytest checks. !cancelled() + up succeeded: run even if an earlier stage failed, never if the lab did not start.
       # Creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected.
       - name: Environment checks
-        if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
+        if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success' && steps.cli.outcome == 'success'
         uses: ./.github/actions/env
         with:
           step: checks
@@ -103,7 +112,7 @@ jobs:
       # Tests: Playwright UI tests (local action .github/actions/tests). Same condition: run even if the checks failed.
       # Only the tests' own login is passed; the builder key never reaches this action.
       - name: UI tests
-        if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
+        if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success' && steps.cli.outcome == 'success'
         uses: ./.github/actions/tests
         with:
           akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}

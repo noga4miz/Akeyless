@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from cli_helper import CLI, PROFILES, pinned_version
+
 ROOT = Path(__file__).resolve().parent.parent
 NET = "akeyless-lab-net"
 
@@ -38,8 +40,9 @@ SECRET_VALUES = [v for k, v in ENV.items() if v and len(v) >= 8 and re.search("(
 
 def run(cmd, extra_env=None, timeout=120):
     """Run a command, return (exit code, stdout+stderr). One helper for every check."""
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                       cwd=ROOT, env={**os.environ, **(extra_env or {})})
+    # AKEYLESS_CLI_NON_INTERACTIVE: on a machine with no ~/.akeyless (CI runner) any CLI call starts a first-use wizard
+    env = {**os.environ, "AKEYLESS_CLI_NON_INTERACTIVE": "true", **(extra_env or {})}
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=ROOT, env=env)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -83,6 +86,23 @@ def test_playwright_container_matches_package_version():
     assert code == 0 and "playwright" in out.split()
     for f in ["auth/login.setup.ts", "auth/paths.ts", "pages/LoginPage.ts", "playwright.config.ts"]:
         assert (ROOT / "playwright-ts" / f).is_file(), f
+
+
+# ---------- Akeyless CLI (B10.15: installed by scripts/install-akeyless-cli.sh into .tools/) ----------
+def test_cli_is_installed_with_the_pinned_version():
+    """The repo-local CLI exists and its version equals CLI_VERSION in the install script (single source of the pin)."""
+    pinned = pinned_version()
+    assert CLI.is_file(), "run: bash scripts/install-akeyless-cli.sh"
+    code, out = run([str(CLI), "--version"])
+    print("CLI version output:", out.strip())   # logged on purpose: the version is not a secret
+    assert code == 0 and re.match(rf"Version: {re.escape(pinned)}(\.|$)", out.strip()), out
+
+
+@pytest.mark.parametrize("profile", ["reader", "builder"])
+def test_cli_profile_files_exist(profile):
+    """The install script made one profile per user; only the file names are checked, never the content."""
+    f = PROFILES / f"{profile}.toml"
+    assert f.is_file(), f"profile {profile} missing: check the credentials in .env and run scripts/install-akeyless-cli.sh"
 
 
 # ---------- Gateway ----------
