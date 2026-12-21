@@ -92,6 +92,21 @@
           "list"
         ]
       }
+    },
+    {
+      "id": "B19.4-1",
+      "title": "get-secret-value of MySecret returns a value (length only, never shown)",
+      "kind": "Functional",
+      "area": "Items",
+      "story": "CLI read items",
+      "profile": "reader",
+      "args": [
+        "get-secret-value",
+        "--name",
+        "{folder}MySecret"
+      ],
+      "exitCode": 0,
+      "minValueLength": 1
     }
   ]
 }
