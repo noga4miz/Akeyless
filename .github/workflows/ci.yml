@@ -5,7 +5,7 @@ name: CI
 #  - workflow_dispatch: the "Run workflow" button in the Actions tab (only works once the file is on main).
 #  - pull_request to main: runs on the PR from the task branch BEFORE the merge (the merge gate).
 #    Never pull_request_target (it would give secrets to PR code). The repo is public: PRs from forks get
-#    NO secrets, so the guard below makes the main job FAIL (red) there instead of a false green.
+#    NO secrets, so the guard below makes the env-and-tests job FAIL (red) there instead of a false green.
 # No push / schedule.
 on:
   workflow_dispatch:
@@ -44,12 +44,17 @@ jobs:
       # All the logic lives in the script, so the same command works on a laptop.
       - run: ./scripts/ci-lint.sh
 
-  # Stage 2: the main job (Jenkins: a stage on its own agent). Starts the lab on the runner
+  # Stage 2: environment + tests (Jenkins: a stage on its own agent). Starts the lab ONCE on the runner
   # (Gateway + Postgres via docker compose, same as locally) and runs both test stages against it.
-  main:
+  env-and-tests:
+    name: env and tests
     needs: lint                 # start only after lint passed
     runs-on: ubuntu-latest
     timeout-minutes: 45         # the Gateway image is ~5.2 GB, first pull is slow
+    # Job output for the report job. GitHub reads job outputs when the job ends, also when it failed
+    # (TODO: verify on a real red run). The guard writes ready=false BEFORE it exits 1, so a red PR gives 'false'.
+    outputs:
+      ready: ${{ steps.guard.outputs.ready }}
     steps:
       # TODO: consider pinning to full commit SHAs (public repo with real secrets)
       - uses: actions/checkout@v7
@@ -59,7 +64,8 @@ jobs:
       # Guard: secrets cannot be used in `if:`, so the script checks them and sets steps.guard.outputs.ready.
       # Missing value -> every step below is skipped, and: manual run = notice "SKIPPED (not passed)", job green;
       # pull_request = this step fails with ::error:: (red), so a merge is never allowed on tests that did not run.
-      - id: guard
+      - name: Secrets guard
+        id: guard
         run: >-
           ./scripts/ci-guard.sh AKEYLESS_ACCESS_ID AKEYLESS_ACCESS_KEY AKEYLESS_BUILDER_ACCESS_ID
           AKEYLESS_BUILDER_ACCESS_KEY POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER GATEWAY_TAG AKEYLESS_ITEM_NAME
@@ -74,13 +80,14 @@ jobs:
           GATEWAY_TAG: ${{ vars.GATEWAY_TAG }}          # pinned image tag, required
           AKEYLESS_ITEM_NAME: ${{ vars.AKEYLESS_ITEM_NAME }}
 
-      - if: steps.guard.outputs.ready == 'true'
+      - name: Install Python
+        if: steps.guard.outputs.ready == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
-      # Writes .env from this step's env, starts gateway + postgres, seeds the table, waits until ready.
-      - name: Lab up
+      # (Lab up) Writes .env from this step's env, starts gateway + postgres, seeds the table, waits until ready.
+      - name: Install / Setup lab
         id: up
         if: steps.guard.outputs.ready == 'true'
         run: ./scripts/ci-lab-up.sh
@@ -100,13 +107,13 @@ jobs:
 
       # Stage "Environment": pytest checks (creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected inside).
       # No env here: the checks read the .env file written by Lab up (and never need the builder key from env).
-      - name: Stage Environment (pytest)
+      - name: Environment checks
         if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
         run: ./scripts/ci-checks.sh
 
       # Stage "UI": Playwright in its container on the lab network. HOST_UID/GID keep the mounted folder writable
       # (the runner user is probably not uid 1000). !cancelled(): run even if the Environment stage failed, but not if Lab up failed.
-      - name: Stage UI (Playwright container)
+      - name: UI tests
         if: steps.guard.outputs.ready == 'true' && !cancelled() && steps.up.outcome == 'success'
         # Only the tests' own login; compose reads the rest from ../.env. The builder key is not in this step's env.
         env:
@@ -153,24 +160,24 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # ONE Allure report for both stages ("1. Environment" + "2. UI"): a single index.html, built on the host.
-      # Needs Node (for the allure CLI; used only if node_modules is missing because the UI stage did not run).
-      # No lab needed. !cancelled(): report on pass and fail. A missing stage folder is skipped inside the script.
-      - name: Setup Node (for Allure)
+      # Stage the raw Allure results in ONE folder with a fixed layout (allure-raw/env, allure-raw/ui).
+      # Uploading the two source paths directly would drop the common parent folder when only one of them exists.
+      - name: Stage raw Allure results
         if: steps.guard.outputs.ready == 'true' && !cancelled()
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22   # TODO: verify the allure CLI's minimum Node version on the first run
-      - name: Build Allure report
-        if: steps.guard.outputs.ready == 'true' && !cancelled()
-        run: ./scripts/ci-allure.sh
-      - name: Upload Allure report
+        run: |
+          mkdir -p allure-raw
+          if [ -d allure-results/env ]; then cp -r allure-results/env allure-raw/env; fi
+          if [ -d playwright-ts/allure-results/ui ]; then cp -r playwright-ts/allure-results/ui allure-raw/ui; fi
+
+      # Hand the staged results to the report job (Jenkins: stash/unstash). Internal only, 1 day.
+      # B10.6 keeps typed keys and the DB password out of these dirs. Hidden files are not uploaded.
+      - name: Upload raw Allure results
         if: steps.guard.outputs.ready == 'true' && !cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: allure-report
-          path: playwright-ts/allure-report/
-          retention-days: 7
+          name: allure-results
+          path: allure-raw/
+          retention-days: 1
           if-no-files-found: warn
       # B11 step: pending user decision (fetching a Dynamic Secret from the runner would call api.akeyless.io).
 
@@ -190,3 +197,40 @@ jobs:
           path: lab-logs/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Stage 3: ONE Allure report for both stages ("1. Environment" + "2. UI"). No lab, no secrets.
+  # needs gives success() by default, so a failed test job would skip this job. !cancelled() lifts that: the report is
+  # built after failed tests too. Skipped when ready != 'true' (guard skipped on a manual run, or red PR without secrets).
+  report:
+    name: report
+    needs: env-and-tests
+    if: ${{ !cancelled() && needs.env-and-tests.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Node for the allure CLI (ci-allure.sh runs npm ci because node_modules is missing here).
+      # TODO: verify the allure CLI's minimum Node version on the first run
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playwright-ts/package-lock.json
+      # Restore the staged folder; the script skips a stage folder that is missing.
+      - name: Download raw results
+        uses: actions/download-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-21
+        with:
+          name: allure-results
+          path: allure-raw
+      - name: Build Allure report
+        run: ./scripts/ci-allure.sh
+        env:
+          ALLURE_ENV_DIR: ${{ github.workspace }}/allure-raw/env
+          ALLURE_UI_DIR: ${{ github.workspace }}/allure-raw/ui
+      - name: Upload Allure report
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: playwright-ts/allure-report/
+          retention-days: 7
+          if-no-files-found: warn

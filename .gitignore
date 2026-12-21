@@ -11,3 +11,4 @@ lab-logs/
 playwright-ts/allure-results/
 allure-results/
 allure-report/
+allure-raw/
