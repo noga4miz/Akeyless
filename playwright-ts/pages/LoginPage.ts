@@ -50,6 +50,17 @@ export class LoginPage {
     });
   }
 
+  // Start of the page tests: open the home page with the login saved by the setup project (auth/<user>.json).
+  // If the console shows the login form instead (the saved session was rejected), log in once by typing.
+  async openHomeWithSavedLogin(account: { accessId: string; accessKey: string }) {
+    await this.page.goto('/console/home');
+    const menu = loc(this.page, 'nav.items');
+    const form = loc(this.page, 'login.accessKeyTab');
+    await expect(menu.or(form)).toBeVisible(); // the SPA decides after the page load
+    if (await form.isVisible()) await this.loginAs(account);
+    else await this.expectSessionIsLoggedIn();
+  }
+
   async expectSessionIsLoggedIn() {
     await step(this.page, 'Check we are logged in (URL, Items link, no Sign in)', async () => {
       await this.expectLoggedIn();

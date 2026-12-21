@@ -1,9 +1,15 @@
 import { expect, Page } from '@playwright/test';
+import created from '../data/static-secret-create.json';
+import form from '../data/static-secret-form.json';
 import { loc } from '../utils/locators';
 import { step } from '../utils/steps';
 
+// What is typed in one format: textbox name -> fake value, and the button pressed after typing (Key/value: "Add").
+type FormatData = { fill?: Record<string, string>; add?: string };
+const formats = form.formats as Record<string, FormatData>;
+
 // The Items screen (/console/items): filter box, New menu, list, the Create Static Secret form and the delete dialog.
-// Reading functions change nothing. Writing functions (createStaticSecret, deleteLeftovers) work ONLY on names with the test prefix.
+// Reading functions change nothing. Writing functions (createStaticSecret, deleteByName) work ONLY on names with the test prefix.
 export class ItemsPage {
   constructor(private page: Page) {}
 
@@ -45,7 +51,7 @@ export class ItemsPage {
     });
   }
 
-  // ---- Create Static Secret form (Items > New > Static Secret). READ ONLY: Finish is never pressed. ----
+  // ---- Create Static Secret form (Items > New > Static Secret). Only createStaticSecret presses Finish. ----
 
   async openStaticSecretForm() {
     await this.open();
@@ -95,7 +101,9 @@ export class ItemsPage {
     });
   }
 
+  // The default format (Text) is already selected and its button cannot be clicked again, so nothing is clicked for it.
   async chooseFormat(format: string) {
+    if (format === form.defaults.Format) return;
     await step(this.page, `Choose the format "${format}"`, async () => {
       await loc(this.page, 'createForm.button', { name: format }).click();
     });
@@ -128,23 +136,44 @@ export class ItemsPage {
 
   // ---- B8.2: create a Static Secret and clean up. Writes ONLY objects whose name starts with the test prefix. ----
 
-  // Types the Name, chooses the Location and types the Value (Text format). The value field is masked in the picture.
-  async fillStaticSecret(name: string, location: string, value: string) {
-    const valueBox = loc(this.page, 'createForm.textbox', { name: 'Value' });
-    await step(this.page, 'Type the Name, choose the Location and type the Value (value hidden)', async () => {
+  // Types the fake data of one format (the format must already be chosen). Text types the shared fake value, JSON and
+  // Key/value use the "fill" of data/static-secret-form.json. Every typed box is masked in the picture.
+  async fillFormat(format: string) {
+    const { fill = { Value: created.value }, add } = formats[format];
+    const boxes = Object.keys(fill).map((name) => loc(this.page, 'createForm.textbox', { name }).first());
+    await step(this.page, `Type the data of the "${format}" format (values hidden)`, async () => {
+      for (const name of Object.keys(fill)) await loc(this.page, 'createForm.textbox', { name }).first().fill(fill[name]);
+      if (add) await loc(this.page, 'createForm.button', { name: add }).click();
+    }, boxes);
+  }
+
+  // Types the Name, chooses the Location and types the data of the format (chosen before with chooseFormat).
+  async fillStaticSecret(name: string, location: string, format = form.defaults.Format) {
+    await step(this.page, 'Type the Name and choose the Location', async () => {
       await loc(this.page, 'createForm.textbox', { name: 'Name' }).fill(name);
       await loc(this.page, 'createForm.combobox', { name: 'Location' }).click();
       await loc(this.page, 'createForm.option', { name: location }).click();
-      await valueBox.fill(value);
-    }, [valueBox]);
+    });
+    await this.fillFormat(format);
   }
 
-  // Fills the open create form and presses Finish.
-  async createStaticSecret(name: string, location: string, value: string) {
-    await this.fillStaticSecret(name, location, value);
+  async expectFinishEnabled() {
+    await step(this.page, 'Check Finish is enabled after the form is filled', async () => {
+      await expect(loc(this.page, 'createForm.button', { name: 'Finish' })).toBeEnabled();
+    });
+  }
+
+  // Finish is the real create button: there is no separate Save and no wizard step; the item page opens.
+  async clickFinish() {
     await step(this.page, 'Click Finish: the secret is created and its page opens', async () => {
       await loc(this.page, 'createForm.button', { name: 'Finish' }).click();
     });
+  }
+
+  // Fills the open create form (format already chosen) and presses Finish.
+  async createStaticSecret(name: string, location: string, format = form.defaults.Format) {
+    await this.fillStaticSecret(name, location, format);
+    await this.clickFinish();
   }
 
   // Negative case: the form shows the message and Finish is disabled, so nothing can be sent.
@@ -155,10 +184,11 @@ export class ItemsPage {
     });
   }
 
-  // The whole create flow of B8.2 (shared by every test that needs a fresh secret): form, fill, Finish, item page.
-  async createAndShowStaticSecret(name: string, location: string, value: string) {
+  // The whole create flow (shared by every test that needs a fresh secret): form, format, fill, Finish, item page.
+  async createAndShowStaticSecret(name: string, location: string, format = form.defaults.Format) {
     await this.openStaticSecretForm();
-    await this.createStaticSecret(name, location, value);
+    await this.chooseFormat(format);
+    await this.createStaticSecret(name, location, format);
     await this.expectItemPageShown(name);
   }
 
@@ -189,24 +219,24 @@ export class ItemsPage {
     });
   }
 
-  // Cleanup and sweep in one: deletes every item whose name starts with the prefix (the one this test made
-  // and old leftovers). Anything else is never opened. Filter by name finds items in all folders.
-  async deleteLeftovers(prefix: string) {
+  // Deletes the test's OWN secret (and nothing else): filters by its full name, opens the row, deletes it. Does nothing when
+  // the secret does not exist (the test failed before Finish). Parallel workers never touch each other's secrets.
+  async deleteByName(name: string, prefix: string) {
+    if (!name.startsWith(prefix)) throw new Error(`Refusing to delete "${name}": it does not start with "${prefix}"`);
     await this.open();
-    for (let guard = 0; guard < 20; guard++) {
-      await this.filterByName(prefix);
-      const rows = loc(this.page, 'items.row', { name: prefix });
+    for (let guard = 0; guard < 5; guard++) {
+      await this.filterByName(name);
+      const rows = loc(this.page, 'items.row', { name });
       // Wait until the filter has been applied: either matching rows or the "No items" message.
       await expect(rows.first().or(loc(this.page, 'items.empty'))).toBeVisible();
       if ((await rows.count()) === 0) return;
-      const name = await rows.first().getByRole('paragraph').first().innerText();
-      await step(this.page, `Open the leftover "${name}"`, async () => {
+      await step(this.page, `Open "${name}" to delete it`, async () => {
         await rows.first().getByRole('paragraph').first().click();
         await expect(loc(this.page, 'itemPage.title', { name })).toBeVisible();
       });
       await this.deleteOpenItem(name, prefix);
       await this.open();
     }
-    throw new Error(`More than 20 items start with "${prefix}": stopped the sweep`);
+    throw new Error(`"${name}" could not be deleted after 5 tries`);
   }
 }

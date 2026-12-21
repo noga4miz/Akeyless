@@ -45,9 +45,10 @@ export const test = base.extend<{
   },
 
   // Starting point of the page tests: the project's user is logged in (like a pytest fixture that logs in first).
-  // Typed values are masked in the pictures by the page functions. No saved state, see playwright.config.ts.
+  // The browser already holds the login saved once by the setup project (auth/<user>.json), so only the home page is opened.
+  // If the console shows the login screen anyway (the saved session was rejected), it logs in once by typing, as before.
   loggedIn: async ({ loginPage, account }, use) => {
-    await loginPage.loginAs(account);
+    await loginPage.openHomeWithSavedLogin(account);
     await use();
   },
 
@@ -56,12 +57,13 @@ export const test = base.extend<{
     await use(`${created.prefix}${Date.now()}`);
   },
 
-  // Call it BEFORE creating anything (and after a skip check): after the test, also when it failed, every item whose
-  // name starts with the test prefix is deleted (like a pytest yield fixture). A skipped user never arms it, so never deletes.
-  registerSecretCleanup: async ({ loggedIn, itemsPage }, use) => {
+  // Call it BEFORE creating anything (and after a skip check): after the test, also when it failed, the secret named
+  // secretName is deleted (like a pytest yield fixture). Only this test's own secret: parallel workers do not touch each other's.
+  // A skipped user never arms it, so never deletes.
+  registerSecretCleanup: async ({ loggedIn, itemsPage, secretName }, use) => {
     let armed = false;
     await use(() => { armed = true; });
-    if (armed) await itemsPage.deleteLeftovers(created.prefix);
+    if (armed) await itemsPage.deleteByName(secretName, created.prefix);
   },
 });
 
