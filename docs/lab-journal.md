@@ -447,3 +447,9 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - B10.14 `f6e9699` (one YAML per topic): `.github/workflows/ci.yml` is the orchestrator (triggers, permissions, concurrency, guard, calls); `lint.yml` (job `lint`: gitleaks action + `scripts/ci-lint.sh`); `allure-report.yml` (build report only, allure-action PR comment); `allure-publish.yml` (publish report: `contents: write`, environment `allure-report` url, the 5 secrets only for the scan step). Composite actions in `.github/actions/`: `env`, `tests`, `evidence` (step results: stage raw Allure, secret scan, uploads; step logs: lab-logs scan and upload), `gitleaks`. New scripts: `ci-report-url.sh`, `ci-stage-allure.sh`, `ci-tests.sh`. Run result: pending (not verified).
 - Open TODO: verify on the first red run that the evidence uploads after a failed UI test (`job.status` inside a composite action).
 - New agent rule (ci-cd): "One YAML per topic".
+
+## 2026-12-21 - B10 closed, B14 redefined
+- B10 DONE: PR #4 merged into `main` (merge commit `2d9f6dd`); B10.9 and B10.15 done. Final CI run 50800283486 fully green (lint, env and tests, allure build, publish); pr-reviewer: 0 leaks.
+- CI failure 1, run 50763503231: the first-use wizard of the Akeyless CLI aborted `akeyless configure` on a clean runner. Fix `f5c96fd`: `AKEYLESS_CLI_NON_INTERACTIVE=true` in `scripts/install-akeyless-cli.sh`.
+- CI failure 2, run 50799365678: the same wizard inside the `run()` helper of `checks/test_lab.py`. Fix `a02ffb2`: pass the variable to the CLI calls. Lesson: set the non-interactive variable everywhere the CLI is called on a clean machine.
+- B14 is now "test that the Akeyless CLI is installed and works" (branch `akeyless/B14-cli-installed-check`, new file `checks/test_cli_installed.py`, Allure stage "1. Environment"). Status: in progress; local check passes; review and CI run pending. The old B14 (Dockerfile for the tests) is now B15 (approved, not started).
