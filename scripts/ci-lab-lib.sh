@@ -12,7 +12,7 @@ LOG_DIR="$ROOT/lab-logs"
 lab_compose() { (cd "$COMPOSE_DIR" && docker compose --env-file "$ENV_FILE" "$@"); }
 
 # Save "docker compose logs" to lab-logs/<name>.log with secret values replaced by ***.
-# A secret = a value in .env whose NAME ends in KEY, PASSWORD or SECRET (same rule as checks/test_lab.py).
+# A secret = a value in .env whose NAME ends in KEY, PASSWORD, SECRET or ACCESS_ID (the Access IDs are scanned by ci-secret-scan.sh too).
 # Fails closed: if masking fails for any reason, the raw (unmasked) log is deleted and NOT saved.
 # Longer values are masked first, so a value that contains a shorter one is not left half visible.
 save_logs() {
@@ -26,7 +26,7 @@ save_logs() {
     while IFS= read -r line; do
       k="${line%%=*}"; v="${line#*=}"
       v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
-      [[ "$line" == *=* && "$k" =~ (KEY|PASSWORD|SECRET)$ && -n "$v" ]] && printf '%d\t%s\n' "${#v}" "$v"
+      [[ "$line" == *=* && "$k" =~ (KEY|PASSWORD|SECRET|ACCESS_ID)$ && -n "$v" ]] && printf '%d\t%s\n' "${#v}" "$v"
     done <"$ENV_FILE" | sort -t$'\t' -k1,1nr)
   for v in "${values[@]}"; do
     # awk replaces the value as plain text (no regex), reading it from the environment, not the command line.
