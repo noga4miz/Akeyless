@@ -1,0 +1,13 @@
+# Local composite action = the SECRET SCAN OF THE GIT HISTORY (gitleaks, pinned Docker image, findings redacted).
+# Used by lint.yml. Needs the repo checked out with fetch-depth: 0 (full history) BEFORE "uses: ./".
+# Same config as the pre-commit hook (.gitleaks.toml). Separate from the runtime scan of artifacts (evidence action).
+name: gitleaks
+description: Scan the committed git history for secrets
+
+runs:
+  using: composite
+  steps:
+    # shell: is required on every run step in a composite action.
+    - name: gitleaks
+      shell: bash
+      run: ./scripts/ci-gitleaks.sh

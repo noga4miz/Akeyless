@@ -33,7 +33,7 @@ Numbering: the sections use our own task IDs (B0-B14). They map to the assignmen
 
 **Notes**
 - There was no "tasks" folder in `/home/ubuntu/main`.
-- A Hebrew research page exists outside the repo: `/home/ubuntu/main/docs-he/gateway-docker-2026-12-20.html`.
+
 
 ## 2026-12-20 - B3 Gateway in Docker: first run (branch `akeyless/B3-gateway-docker`)
 
@@ -78,7 +78,7 @@ Numbering: the sections use our own task IDs (B0-B14). They map to the assignmen
 - Fetch: `akeyless dynamic-secret get-value --name .. [--profile ..]`
 - Auth: `akeyless configure --profile .. --access-id .. --access-key .. --access-type access_key`
 - Corrections to the old draft: `get-dynamic-secret-value --gateway-url` is not the CLI form; `localhost` and `-p 5432` are not needed.
-- Doc page: https://docs.akeyless.io/docs/create-dynamic-secret-to-sql-db. A Hebrew research page exists outside the repo: `/home/ubuntu/main/docs-he/postgres-dynamic-secret-2026-12-20.html`.
+- Doc page: https://docs.akeyless.io/docs/create-dynamic-secret-to-sql-db.
 
 **Still unverified (TODO: verify)**
 - Real TCP from the Gateway to `postgres:5432`: the Gateway image has no `nc`, `curl` or `bash`, so only name resolution was checked.
@@ -116,7 +116,7 @@ Numbering: the sections use our own task IDs (B0-B14). They map to the assignmen
 - The item name is a CLI argument; default is env `AKEYLESS_ITEM_NAME`. Credentials come from the root `.env`.
 - Safe output: values are never printed. A static secret prints `ok` and the key names; a dynamic secret prints the username and the password length only.
 
-**Verified from the docs/SDK:** pip package `akeyless`; classes/methods `Auth`, `get_secret_value`, `get_dynamic_secret_value`, `describe_item`; default host `https://api.akeyless.io`. Hebrew research page (outside the repo): `/home/ubuntu/main/docs-he/akeyless-python-sdk-2026-12-20.html`.
+**Verified from the docs/SDK:** pip package `akeyless`; classes/methods `Auth`, `get_secret_value`, `get_dynamic_secret_value`, `describe_item`; default host `https://api.akeyless.io`.
 
 **Real test today (redacted)**
 - Static secret `/Candidate GitHub Access/login/noga4miz/MySecret`, read with the restricted API Key: OK. `item_type` = `STATIC_SECRET`, value length 6 (the value itself is not recorded).
@@ -130,9 +130,9 @@ Numbering: the sections use our own task IDs (B0-B14). They map to the assignmen
 
 **Next step:** after the Target and the Dynamic Secret exist, run `fetch_secret.py <name> --type dynamic`.
 
-## 2026-12-20 - Earlier tasks (written from the presentation `docs/Akeyless-Assignment.pptx`)
+## 2026-12-20 - Earlier tasks (written from the assignment presentation, which is not kept in git)
 
-- **B0 - login and clock start:** done on 2026-12-20 (exact hour not recorded, not critical). Access ID/Key stored only in the git-ignored `.env`. TODO: verify `GITHUB_USERNAME` is saved and the Access Role was viewed.
+- **B0 - login and clock start:** done on 2026-12-20 (exact hour not recorded, not critical). Access ID/Key stored only in the git-ignored `.env`. TODO: verify the Access Role was viewed. (Correction 2026-12-20: `GITHUB_USERNAME` is NOT used. The `GITHUB_` prefix is reserved by GitHub; the GitHub username is not stored and CI uses the built-in `github.repository_owner`.)
 - **B1 - console tour:** marked done by the user (screens captured). The deck has no tour slide yet. Needed screens: Auth Methods list, an Access Role with its Rules and associated auth methods, Items > New showing the secret types.
 - **B2 - static secret:** `MySecret` under `/Candidate GitHub Access/login/noga4miz`, API Key auth method `Cli` (now named `lab-reader`; was `Cli`), Access Role with an Items rule (Read + List). Hurdle: 401 on the first fetch, caused by a role rule of type Auth Methods instead of Items; fixed with an Items rule and the full secret path.
 - **B3 - CLI:** installed from the Akeyless site, profile configured with the API Key, `akeyless get-secret-value --name "<full path>/MySecret"` works. `akeyless -h` and `get-secret-value -h` outputs were captured as evidence.
@@ -143,7 +143,7 @@ Numbering: the sections use our own task IDs (B0-B14). They map to the assignmen
 - Cause (from B2): the Access Role of this API Key only has an Items rule with Read + List. It has no rule for Targets and no Create on Items.
 - Fix options: add rules to the role in the console (Targets: Read/Create/Update/Delete/List; Items: Create/Update/Delete on the candidate path), or create the Target and Dynamic Secret in the console logged in as the user. Decision pending.
 
-CLI help screens (full text) are saved in `docs/evidence/cli-help.md` for the presentation.
+CLI help screens (full text) are saved in `docs/evidence/cli-help.md` as reference.
 
 **Decision (2026-12-20): the API Key role stays least-privilege**
 - Task 2 requires the API Key's Access Role to be Read + List only, so it must NOT be widened. Therefore the CLI profile `default` (this API Key) cannot create the Target or the Dynamic Secret.
@@ -202,7 +202,7 @@ CLI help screens (full text) are saved in `docs/evidence/cli-help.md` for the pr
 
 Branch: `akeyless/B7-ui-login-container`
 
-- `playwright-ts/playwright.config.ts`: global `use` now has `screenshot: 'on'` and `video: 'off'` (implements the "Test evidence" rule in `CLAUDE.md`).
+- `playwright-ts/playwright.config.ts`: global `use` now has `screenshot: 'on'` and `video: 'off'` (implements the project rule "screenshot every test, no video").
 - Why screenshots and not video: the user chose whichever takes less space. Each screenshot is about 81K.
 - The "setup" project (`auth/login.setup.ts`) keeps trace, screenshot and video `'off'`, because it types the Access Key and a recording could capture it.
 - Run: container (`docker compose --env-file ../.env --profile tests run --rm playwright`, from `docker/`): 2 passed, exit 0; `tsc` ok.
@@ -294,7 +294,7 @@ Branch: `akeyless/B5a-users-dynamic-secret` (documents only, nothing run against
 - Not done (described as not done): static-secret creation test with assertion, CLI second check and cleanup (B8); headed/trace-on-failure/parameters (B9); CI (B10, B11); regression extension (B13); a successful Dynamic Secret and its fetch (B5a).
 - Gaps found in the docs and fixed: the root `README.md` described only `docker/` and carried a stale "not yet run" line; it now lists every folder, how to run each part, auth and limits, and an evidence index. `docs/test-catalog.md` got a "Tests to add" section.
 - Open decision for the user: the assignment says "SaaS console", the tests run on the Gateway console (journal B7, README).
-- Presentation `docs/Akeyless-Assignment.pptx` (read as text): slides 3, 10, 11, 12 are placeholders marked MISSING SLIDE; slide 2 still says task 4 and 5 in progress; there is no slide yet for the second check and redaction, the regression extension, CI, or failure diagnosis with a trace. It was not edited (no pptx library on the host).
+- The assignment presentation (not kept in git; read as text): slides 3, 10, 11, 12 are placeholders marked MISSING SLIDE; slide 2 still says task 4 and 5 in progress; there is no slide yet for the second check and redaction, the regression extension, CI, or failure diagnosis with a trace. It was not edited (no pptx library on the host).
 
 ## B5a-gateway: allowed-access entry added, error persists (2026-12-20)
 
@@ -369,3 +369,81 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Still TODO: up-to-date screenshots of the API keys and of the Target and Dynamic Secret in the console (slide 8 placeholder); Task 4 in CI (B11).
 
 - Review note: `docs/evidence/api-keys-cli-check.raw.txt` was reviewed and contains no access IDs, tokens or secret values.
+
+## 2026-12-20 - B10 planned requirement (definition only, no work done)
+- B10 must produce Allure reports for both test kinds, the Playwright UI tests (`playwright-ts`, allure-playwright) and the pytest lab checks (`checks/`, allure-pytest), combined into ONE Allure report uploaded as a CI artifact. CORRECTION (same day): a later requirement said two reports, and the FINAL decision is ONE unified report again (see the last entry).
+- Fallback only if Allure proves too complex: JUnit XML from both plus one GitHub job summary.
+- CI order: bring up the environment (Postgres and Gateway, wait for healthy), run `checks/`, run the UI tests, merge into one report, upload.
+- Secrets/Variables come from GitHub repo Secrets/Variables; `.env` never goes to git.
+- Plugin names and flags are not verified (TODO: verify). The researcher agent must confirm them from the official docs before implementation.
+
+## 2026-12-20 - B10 opened, subtasks defined, B10.1 done
+- Branch `akeyless/B10-ci-cd` opened from main at `d7a1c86` (B5a closed, merged by PR #3).
+- B10 split into six subtasks, tracked on the Hebrew status page: B10.1 docs housekeeping; B10.2 `scripts/ci-lint.sh` and `.github/workflows/ci.yml` skeleton with the lint job; B10.3 lab helper scripts (write `.env` on the runner, wait for Gateway console and Postgres, compose logs on failure); B10.4 main job (secrets guard, compose up, Playwright container, `checks/`, B11 fetch, compose down); B10.5 artifacts (7 days); B10.6 originally one combined Allure report, finally ONE unified report with two visible stages (see the last entry) (plugin names TODO: verify, fallback JUnit + job summary).
+- B10.1 done (documentation only): CLAUDE.md CI line rewritten to the approved decisions; `playwright-ts/ci/README.md` created (points to the workflow, names of Secrets/Variables only); `GITHUB_USERNAME` correction note added above. No code, no run, no push.
+- Not a subtask, needs the user: create GitHub Secrets/Variables, approve push, manual rehearsal run.
+
+## 2026-12-20 - B10.2 done, B10.3 written (review running), intermediate two-report requirement (superseded)
+- Branch `akeyless/B10-ci-cd`. No commit, no push.
+- B10.2 done: `scripts/ci-lint.sh` (4 steps: YAML parse of workflows; `docker compose config` with dummy Postgres values; `npm run typecheck`, with `npm ci` only when `node_modules` is missing; `py_compile`) and `.github/workflows/ci.yml` (`workflow_dispatch` only, `permissions: contents: read`, concurrency, one lint job, no secrets).
+- B10.2 checks: on the host `ci-lint.sh` printed LINT OK, exit 0 (re-run by pm). actionlint and shellcheck clean (run in containers). pr-reviewer: no blockers; its 2 SHOULD and 3 NIT items were fixed.
+- Unverified: action tags checkout/setup-node/setup-python v7 were seen via `git ls-remote` on 2026-12-20, the first GitHub run still proves them; Compose v2 on the runner: TODO: verify.
+- B10.3 written by the docker agent, review IN PROGRESS: `scripts/ci-lab-up.sh`, `ci-lab-down.sh`, `ci-lab-lib.sh` (shared helper). `up` keeps an existing `.env` or writes it from env vars (mode 600, missing names only), starts gateway and postgres, applies `docker/db/seed.sh` (the check `test_sample_table_has_rows` needs `lab_items`; a fresh CI volume is empty), waits up to `LAB_WAIT_SECONDS` (default 600) for postgres healthy and `/console` answering 200/301/302/307; on timeout it saves masked logs (values of names ending KEY/PASSWORD/SECRET become `***`) to `lab-logs/`. `down` saves masked logs and runs compose down; `-v` and deleting `.env` happen only when `CI=true`.
+- B10.3 checks: shellcheck clean (container); `ci-lab-up.sh` with the real `.env` exit 0, `.env` unchanged, lab still up (gateway Up, postgres healthy). Not run: `ci-lab-down.sh`, the `CI=true` branch, first start from an empty volume (runner only). Gateway health endpoint: TODO: verify. `lab-logs/` goes into `.gitignore` in B10.4.
+- SUPERSEDED by the final decision (see the last entry): an intermediate requirement said TWO separate Allure reports, each its own artifact, kept 7 days. (1) Environment report: pytest `checks/test_lab.py` (Gateway up, console answers, Postgres healthy, gateway resolves postgres, seed rows, dynamic secret fetch); the bring-up scripts are verified by these checks. (2) UI report: Playwright via allure-playwright.
+- Researcher recommendation (official docs): npm package `allure` 3.34.1 (Node >=22.18; runner Node 22.23.5) with `npx allure generate <resultsDir> --output <dir> --name "..."`; `allure-playwright` 3.16.0 with reporter `['allure-playwright', { resultsDir: 'allure-results/ui' }]`; `allure-pytest==2.16.2` with `--alluredir allure-results/env`. TODO: verify: single-file HTML (documented only via `allure awesome --single-file` or `singleFile` in `allurerc.mjs`), whether Playwright screenshots attach automatically (only traces are documented), Java not needed (inferred). Fallback JUnit + job summary only if Allure proves too complex.
+
+## 2026-12-20 - B10.3 closed, ONE unified Allure report (correction)
+- Branch `akeyless/B10-ci-cd`. Commits are local only, one per subtask (decision of the user); B10.1, B10.2, B10.3 are committed by pm after this entry, hashes follow in the next update (commit: pending).
+- B10.3 closed. pr-reviewer found no blockers; the docker agent fixed all findings: `ci-lab-down.sh` skips compose with an INFO message and exits 0 when `.env` is absent; log masking fails closed (the raw log is deleted, not saved, if awk fails), strips single and double quotes and masks the longest values first; `ci-lab-up.sh` saves logs and exits 1 when compose up fails; `curl --max-time 5`; the gateway wait is skipped when postgres failed.
+- B10.3 checks: shellcheck clean on all 3 scripts (container); `ci-lab-up.sh` with the real `.env` exit 0; scratch tests (fake root) passed for down-without-`.env` and for masking. Not run: the awk-failure and compose-up-failure branches (code reading only) and the `CI=true` path of down (first GitHub run). Local lab unchanged (gateway up, postgres healthy).
+- CORRECTION: the user's FINAL decision is ONE unified Allure report in which both stages are visible, not two reports. B10.6 is renamed accordingly. Plan: stage "1. Environment" = pytest `checks/` (allure-pytest==2.16.2, `--alluredir allure-results/env`, parentSuite set by an autouse fixture in `checks/conftest.py` via `allure.dynamic.parent_suite`); stage "2. UI" = Playwright (allure-playwright 3.16.0, `resultsDir` `playwright-ts/allure-results/ui`, parentSuite "2. UI" via the Playwright project name or an auto-fixture). The documented `globalLabels` option was not found in the 3.16.0 package code: TODO: verify.
+- One command: `npx allure generate allure-results/env playwright-ts/allure-results/ui --config allurerc.mjs` (Allure 3, npm `allure` 3.34.1, awesome plugin with `singleFile: true`, groupBy parentSuite/suite/subSuite) gives one `index.html`; the researcher ran it in a scratch folder: about 1.4 MB. One CI artifact "allure-report", 7 days, `if: always()`. Screenshots inside the report: inferred from code, TODO: verify. Research page (Hebrew, outside the repo): `docs-he/b10-allure-unified-report-2026-12-20.html`.
+- Next: B10.4 (main job).
+
+## 2026-12-20 - B10.4 done (main job), commits B10.1-B10.4, open question on B11
+- Branch `akeyless/B10-ci-cd`. Local commits, one per subtask, never pushed: `7dde5b8` B10.1 (ci/README), `32144c8` B10.2 (workflow + lint), `fab1173` B10.3 (lab scripts + docs for B10.1-B10.3 and the unified Allure decision), `8fcb871` B10.4 (main job). `CLAUDE.md` was NOT committed: it was never tracked and is agent tooling, not the deliverable; its CI line was updated locally only.
+- B10.4 (ci-cd agent; pr-reviewer: 0 blockers, 3 SHOULD + NITs fixed): job `main` in `.github/workflows/ci.yml`, needs `lint`, timeout 45 min. Steps: checkout, guard (`scripts/ci-guard.sh`: missing secrets/vars give a `::notice::` "B10 main job SKIPPED (not passed)", `ready=false`, the job stays green), setup-python, Lab up (`scripts/ci-lab-up.sh`, id `up`), Stage Environment (`scripts/ci-checks.sh`: venv `dynamic-secret/.venv`, pytest `checks/` with 3 checks deselected because they call akeyless.io from the runner: `test_cli_can_list_my_items`, `test_sdk_script_fetches_static_secret_without_printing_it`, `test_dynamic_secret_fetch_returns_a_temporary_user`), Stage UI (Playwright compose container, `HOST_UID`/`HOST_GID` from `id`), Lab down (always).
+- Secrets per step (least privilege): the builder key only in guard and Lab up; the UI step gets only `AKEYLESS_ACCESS_ID` and `AKEYLESS_ACCESS_KEY`. Both test stages run only if the guard is ready and Lab up succeeded. `CLUSTER_NAME` = `vars.CLUSTER_NAME` or `ci-lab` (re-registration behavior: TODO: verify). Deferred: pin actions to commit SHAs. `.gitignore` gained `lab-logs/`, `allure-results/`, `playwright-ts/allure-results/`, `allure-report/`.
+- Checked on the host: ci-lint LINT OK, actionlint 0 (re-run by pm), shellcheck clean, guard simulation OK, `ci-checks.sh` 13 passed / 3 deselected, Playwright container 2 passed. Not proven until the first GitHub run: runner Docker/Compose, uid, venv creation, `.env` written from Secrets, action tags.
+- B10.5 (artifacts) is in progress (ci-cd agent). B10.6 not started.
+- OPEN QUESTION for the user: the B11 Dynamic Secret fetch (decision 7: a step in the main job) would call `api.akeyless.io` from the runner through the SDK (default URL), which conflicts with the rule "the runner does not access akeyless.io". The same applies to the 3 deselected checks. Options: (A) allow this one fetch from the runner as the explicit task-4 requirement; (B) point the SDK at the local gateway API (port and path: TODO: verify, researcher needed); (C) leave B11 out of CI. Recommendation: B, falling back to A if B cannot be verified. Not decided yet.
+
+## 2026-12-20 - B10.5 and B10.6 done; all six B10 subtasks committed locally, waiting for the user
+- Local commits (never pushed): `7dde5b8` B10.1, `32144c8` B10.2, `fab1173` B10.3, `8fcb871` B10.4, `19f59f1` B10.5, `6a4ae78` B10.6. Branch `akeyless/B10-ci-cd`.
+- B10.5 (ci-cd; pr-reviewer: SHOULD items fixed): four `actions/upload-artifact@v7` steps, retention 7 days. Always: `ui-screenshots` (`playwright-ts/test-results/**/*.png` and `playwright-ts/playwright-report/data/*.png`, because the step screenshots from `evidence.ts` exist only in the report data folder; missing files give a warning). Only on failure: `playwright-report`, `playwright-traces`, `lab-logs` (the last one after "Lab down"; missing files are ignored). Checked on the host: ci-lint OK, actionlint 0 (re-run by pm), the globs matched 1 + 5 local files. Who can download artifacts of a public repo: TODO: verify.
+- B10.6 (playwright-test-writer + ci-cd, research by the researcher): ONE unified Allure 3 single-file report, artifact `allure-report`, 7 days, on pass and on fail. Stage "1. Environment" = `checks/` through `allure-pytest==2.16.2` (autouse `parent_suite` in `checks/conftest.py`). Stage "2. UI" = Playwright through `allure-playwright` 3.16.0 via `playwright-ts/reporters/allure-safe.ts` plus an auto fixture `parentSuite` in `tests/fixtures.ts`. `allure` 3.34.1 and `allure-js-commons` 3.16.0 are pinned exactly. `playwright-ts/allurerc.mjs` (awesome plugin, singleFile, groupBy parentSuite/suite/subSuite); `scripts/ci-allure.sh` builds from the result folders that exist (runs `npm ci` if needed). Workflow: setup-node@v7 (Node 22), Build, Upload.
+- Problem found by pr-reviewer BEFORE the commit (2 blockers): the typed Access ID/Key (the `Fill "<value>"` steps) and the Postgres password (a pytest parameter value) were written into the LOCAL Allure results. Those folders are git-ignored and were never committed or pushed. Fix: `detail: false` in the reporter (hides Playwright action steps and drops the trace attachment; traces stay only in the failure-only `playwright-traces` artifact), and the test now parametrizes `use_right_password` and reads the password inside. The leaked local outputs were deleted and regenerated.
+- Check after the fix (pm scan of the rebuilt `index.html`, 2.97 MB, 101 base64 blobs decoded): 0 secret values; "1. Environment" 93 hits, "2. UI" 9, `Fill` 0. Re-review: no blocker, no should. Local runs: UI container 2 passed; `checks/` 13 passed / 3 deselected.
+- Lesson: never parametrize tests with secrets (the value becomes part of the test name or parameters), and step titles can contain typed values, so a report must be scanned for secrets before it is trusted.
+- Not proven: that the trace is dropped in a FAILING run (NIT); the Node version on the runner (TODO: verify).
+- Waiting for the user (not a subtask): (1) create the GitHub Secrets `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY`, `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY`, `POSTGRES_PASSWORD` and the Variables `POSTGRES_DB`, `POSTGRES_USER`, `GATEWAY_TAG` (pinned), `AKEYLESS_ITEM_NAME` (optional `CLUSTER_NAME`, default `ci-lab`); (2) approve the push of the branch. `workflow_dispatch` needs the workflow on the default branch (verified in the GitHub docs), so a manual run needs a merge or PR to `main` first: her decision; (3) the first manual run will prove the action tags, Compose, uid, Node, `.env` from Secrets and the artifacts; (4) the open B11 question (options A/B/C, recommendation B) is still unanswered.
+
+## 2026-12-21 - B10.7 to B10.11: PR trigger, three jobs, composite actions, Pages, README
+- Branch `akeyless/B10-ci-cd`. PR runs on GitHub are green (runs 50748480750 and 50749831811). The latest PR run (50753424300) is green. The Pages publish has not run yet (it runs only after a merge to `main`). B10.10 run history is in the entry below.
+- B10.7 `6be6c91`: CI also runs on `pull_request` to `main`. On a PR, missing Secrets or a fork PR make the job red; a manual run still skips green.
+- B10.8 `da4c490`: CI split into three jobs: `lint`, `env and tests`, `report`.
+- B10.9 `dd5a62b`: the env and tests job calls two local composite actions: `.github/actions/env` (steps up / checks / down) and `.github/actions/tests` (UI).
+- B10.10 `ee585d7`: the Allure report is published to GitHub Pages from `main` only (job `publish report`); Job Summary table per stage; `scripts/ci-secret-scan.sh` gates every upload. Review findings fixed: the lab logs get their own scan, concurrency is per event (a push to `main` is never cancelled), the scan also covers base64-encoded values and zip content, and it fails closed.
+- D1 (was B10.11): the root `README.md` now describes only files that are in git (removed: the presentation file, the presentation row in the status table, "pptx" slide references) and has a "CI" section (triggers, jobs, Secrets/Variables names, where to see results). `playwright-ts/ci/README.md` status line updated. Pages URL: TODO: verify after the first publish.
+- B10.10 run history (verified with `gh`, 2026-12-21): run 50751581342 (`ee585d7`) was RED. The step "Secret scan (lab logs)" found the values of `AKEYLESS_ACCESS_ID` and `AKEYLESS_BUILDER_ACCESS_ID` in `lab-logs/lab-down.log`; the `lab-logs` upload was skipped, so nothing was uploaded. Root cause (fact): `save_logs` in `scripts/ci-lab-lib.sh` masked only names ending in `KEY`, `PASSWORD` or `SECRET`.
+- Fix 1 `394873b`: also mask names ending in `ACCESS_ID`. Run 50752761445 was still RED: only the builder Access ID was found, in a form the plain-value masking did not cover. The exact form is not confirmed (guess: an encoded form in the Gateway log).
+- Fix 2 `d02e5cf`: `save_logs` now masks the same values and forms as the scan: the 5 scanned env names plus secret-named `.env` values, each plain, base64, JSON-escaped and URL-encoded, longest first, fail closed. Run 50753424300 is GREEN: lint, env and tests (1m50s), report (17s); `publish report` skipped (a PR, as designed).
+- Lesson: the secret scan is the safety net and it worked twice (nothing was uploaded in either red run). Masking and scan must use one list of values and encoded forms.
+- Artifacts now also include `allure-results` (1 day, an internal hand-off from the test job to the `report` job, not for download).
+
+## 2026-12-21 - B10.12, B10.13, B10.12b (per-run report on gh-pages), D1 docs cleanup
+- Branch `akeyless/B10-ci-cd`. Numbering note: the user later renumbered these tasks (per-run Allure report = B10.10, secret protection = B10.12, README/docs cleanup = D1). The commit messages below keep the numbers used at the time.
+- B10.12 `798e50c`: the Allure part moved into its own reusable workflow `.github/workflows/allure-report.yml`, called by the `allure report` job of `ci.yml` (only the five secrets are passed, for the scan step). The report job also adds the official `allure-framework/allure-action` PR comment and a Pages link on the run page.
+- B10.13 `5261b23`: gitleaks before commit (`.pre-commit-config.yaml`, pinned v8.30.1, Docker) and as a step of the `lint` job (`scripts/ci-gitleaks.sh`), both with one shared `.gitleaks.toml`. The history scan was clean. CI run 50756134220 (green) is the one checked after this step.
+- B10.12b `8e6acbc`: the report is no longer a GitHub Pages deployment. Each run publishes its own report to the `gh-pages` branch as `runs/<run_id>/`, the last 20 are kept, an index page lists them, and the environment `allure-report` (its url is the clickable button on the run page) points to the run's report. The built report is secret-scanned before the push. Result of the first run with this commit: pending (not verified).
+- Superseded decisions (now removed from the docs): "two Allure reports" (one unified report), the variable `GITHUB_USERNAME` (the owner comes from `github.repository_owner`), the template `playwright-ts/ci/playwright.yml` (the workflow is `.github/workflows/ci.yml`), the `deploy-pages` / `github-pages` environment, and the name "main job" (jobs: `lint`, `env and tests`, `allure report`).
+- D1 repo docs cleanup (akeyless-doc, outside B10): all tracked docs were checked against `git ls-files`. Removed the references to files that are not in git (the presentation file, the Hebrew research pages, `CLAUDE.md`) in the journal and `docs/evidence/cli-help.md`. The root `README.md` CI section and `playwright-ts/ci/README.md` now use the current job names and the per-run `gh-pages` report. Old journal entries are history and were not rewritten, except for those references.
+
+## 2026-12-21 - B10.10 result, B10.12 secret audit, B10.14 one YAML per topic
+- Branch `akeyless/B10-ci-cd`. Numbering as renumbered by the user: B10.10 = per-run Allure report (commit `8e6acbc`), B10.12 = secret protection, B10.14 = structure.
+- B10.10 result (verified with `gh`): run 50757512328 is GREEN: lint, env and tests, allure report / build report, allure report / publish report (9s). The `gh-pages` branch was created by this run. Deployment environment `allure-report`, state success, environment_url `https://noga4miz.github.io/Akeyless/runs/50757512328/`: this is the button on the run page. The link works only after the user switches Settings > Pages > Source to "Deploy from a branch", `gh-pages`, `/ (root)` (the branch exists now, so it can be done now). Not verified: opening the link in a browser.
+- B10.12 audit (pr-reviewer): gitleaks v8.30.1, all refs history (25 commits) 0 leaks, tracked tree 0 leaks. The pre-commit hook is NOT installed locally yet: once per clone run `pip install pre-commit && pre-commit install` (needs Docker). No custom Akeyless rule (the key format is not documented). User action in GitHub: Settings > Security and quality > Advanced Security: enable Secret Protection and Push protection (free for public repos).
+- B10.14 `f6e9699` (one YAML per topic): `.github/workflows/ci.yml` is the orchestrator (triggers, permissions, concurrency, guard, calls); `lint.yml` (job `lint`: gitleaks action + `scripts/ci-lint.sh`); `allure-report.yml` (build report only, allure-action PR comment); `allure-publish.yml` (publish report: `contents: write`, environment `allure-report` url, the 5 secrets only for the scan step). Composite actions in `.github/actions/`: `env`, `tests`, `evidence` (step results: stage raw Allure, secret scan, uploads; step logs: lab-logs scan and upload), `gitleaks`. New scripts: `ci-report-url.sh`, `ci-stage-allure.sh`, `ci-tests.sh`. Run result: pending (not verified).
+- Open TODO: verify on the first red run that the evidence uploads after a failed UI test (`job.status` inside a composite action).
+- New agent rule (ci-cd): "One YAML per topic".

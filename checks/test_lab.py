@@ -38,8 +38,9 @@ SECRET_VALUES = [v for k, v in ENV.items() if v and len(v) >= 8 and re.search("(
 
 def run(cmd, extra_env=None, timeout=120):
     """Run a command, return (exit code, stdout+stderr). One helper for every check."""
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                       cwd=ROOT, env={**os.environ, **(extra_env or {})})
+    # AKEYLESS_CLI_NON_INTERACTIVE: on a machine with no ~/.akeyless (CI runner) any CLI call starts a first-use wizard
+    env = {**os.environ, "AKEYLESS_CLI_NON_INTERACTIVE": "true", **(extra_env or {})}
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=ROOT, env=env)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -85,6 +86,24 @@ def test_playwright_container_matches_package_version():
         assert (ROOT / "playwright-ts" / f).is_file(), f
 
 
+# ---------- Akeyless CLI (B10.15: installed by scripts/install-akeyless-cli.sh into .tools/) ----------
+def test_cli_is_installed_with_the_pinned_version():
+    """The repo-local CLI exists and its version equals CLI_VERSION in the install script (single source of the pin)."""
+    pinned = re.search(r'^CLI_VERSION="([^"]+)"', (ROOT / "scripts/install-akeyless-cli.sh").read_text(), re.M).group(1)
+    cli = ROOT / ".tools/bin/akeyless"
+    assert cli.is_file(), "run: bash scripts/install-akeyless-cli.sh"
+    code, out = run([str(cli), "--version"])
+    print("CLI version output:", out.strip())   # logged on purpose: the version is not a secret
+    assert code == 0 and re.match(rf"Version: {re.escape(pinned)}(\.|$)", out.strip()), out
+
+
+@pytest.mark.parametrize("profile", ["reader", "builder"])
+def test_cli_profile_files_exist(profile):
+    """The install script made one profile per user; only the file names are checked, never the content."""
+    f = ROOT / ".tools/profiles" / f"{profile}.toml"
+    assert f.is_file(), f"profile {profile} missing: check the credentials in .env and run scripts/install-akeyless-cli.sh"
+
+
 # ---------- Gateway ----------
 @pytest.mark.parametrize("name", ["akeyless-lab-gateway", "akeyless-lab-postgres"])
 def test_container_is_running(name):
@@ -115,13 +134,13 @@ def test_only_the_admin_db_user_exists():
     assert out.split() == [ENV["POSTGRES_USER"]]
 
 
-@pytest.mark.parametrize("password, should_work", [
-    (ENV["POSTGRES_PASSWORD"], True),
-    ("wrong-password-on-purpose", False),
-], ids=["right-password", "wrong-password"])   # ids: so the password never shows in the test name
-def test_db_password_is_checked(password, should_work):
+@pytest.mark.parametrize("use_right_password", [True, False], ids=["right-password", "wrong-password"])
+def test_db_password_is_checked(use_right_password):
+    # The parameter is only a True/False flag: Allure stores parameter values in its result files,
+    # so the real password must never be a parameter. It is picked here, inside the test.
+    password = ENV["POSTGRES_PASSWORD"] if use_right_password else "wrong-password-on-purpose"
     code, _ = psql(ENV["POSTGRES_USER"], password, "select 1")
-    assert (code == 0) is should_work
+    assert (code == 0) is use_right_password   # no f-string: the message cannot carry the password
 
 
 def test_sample_table_has_rows():

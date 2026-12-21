@@ -6,3 +6,12 @@ playwright-report/
 __pycache__/
 
 .pytest_cache/
+
+lab-logs/
+playwright-ts/allure-results/
+allure-results/
+allure-report/
+allure-raw/
+
+# Repo-local CLI binary and its profiles (contain access keys): never commit
+.tools/

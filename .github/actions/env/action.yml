@@ -1,0 +1,81 @@
+# Local composite action = the ENVIRONMENT part of CI (Jenkins analogy: a shared-library step).
+# One file for everything about the lab: install, start, check, stop. It is called three times from ci.yml,
+# so the lab is started ONCE and lives on the same runner for the whole job.
+# A composite action has no "post" step, so "always stop the lab" is the caller's job (a call with step: down, if: always()).
+# The secrets context does not exist here, so the caller passes values as inputs. All logic stays in scripts/.
+name: env
+description: Lab environment (Gateway + Postgres) - up, checks, down
+
+inputs:
+  step:
+    description: 'up = install Python + start the lab, cli = install the Akeyless CLI + profiles, checks = pytest checks, down = stop the lab'
+    required: true
+  # The rest is needed by "up" only (the script writes .env from them). Never echoed.
+  akeyless-access-id:
+    required: false
+  akeyless-access-key:
+    required: false
+  akeyless-builder-access-id:
+    required: false
+  akeyless-builder-access-key:
+    required: false
+  postgres-password:
+    required: false
+  postgres-db:
+    required: false
+  postgres-user:
+    required: false
+  gateway-tag:
+    required: false
+  akeyless-item-name:
+    required: false
+  cluster-name:
+    description: Own gateway cluster name for CI (different from the local one). The default lives in ci.yml only.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    # shell: is required on every run step in a composite action.
+    - name: Install Python
+      if: inputs.step == 'up'
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+
+    # Writes .env from this step's env, starts gateway + postgres, seeds the table, waits until ready.
+    - name: Install / Setup lab
+      if: inputs.step == 'up'
+      shell: bash
+      run: ./scripts/ci-lab-up.sh
+      env:
+        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
+        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
+        AKEYLESS_BUILDER_ACCESS_ID: ${{ inputs.akeyless-builder-access-id }}
+        AKEYLESS_BUILDER_ACCESS_KEY: ${{ inputs.akeyless-builder-access-key }}
+        POSTGRES_PASSWORD: ${{ inputs.postgres-password }}
+        POSTGRES_DB: ${{ inputs.postgres-db }}
+        POSTGRES_USER: ${{ inputs.postgres-user }}
+        GATEWAY_TAG: ${{ inputs.gateway-tag }}
+        AKEYLESS_ITEM_NAME: ${{ inputs.akeyless-item-name }}
+        CLUSTER_NAME: ${{ inputs.cluster-name }}
+
+    # Environment setup: the Akeyless CLI (pinned version, sha256 checked) and one profile per user.
+    # Runs after "up" because the script reads the keys from the .env that "up" wrote (so no extra secrets are passed here).
+    # The Playwright container mounts the result read-only (docker-compose.yml). Must run before the tests.
+    - name: Install Akeyless CLI
+      if: inputs.step == 'cli'
+      shell: bash
+      run: ./scripts/install-akeyless-cli.sh
+
+    # Stage "Environment": pytest checks. They read the .env file written above (no secrets in env here).
+    - name: Environment checks
+      if: inputs.step == 'checks'
+      shell: bash
+      run: ./scripts/ci-checks.sh
+
+    # Saves masked logs, removes containers + volumes, deletes the CI-written .env (exits 0 when there is no .env).
+    - name: Lab down
+      if: inputs.step == 'down'
+      shell: bash
+      run: ./scripts/ci-lab-down.sh

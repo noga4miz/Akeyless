@@ -1,0 +1,78 @@
+# Allure report PUBLISH (called by ci.yml after allure-report.yml; Jenkins analogy: "publish HTML report" to a web server).
+# Scan the built report, then push it to the gh-pages branch as runs/<run_id>/ (one report per run, newest 20 kept).
+# The environment link is the clickable "button" on the run page (one per run, like a Jenkins build report link).
+# Whether it runs at all (not cancelled, report built, not a fork PR) is decided by the caller (ci.yml).
+name: Allure publish
+
+on:
+  workflow_call:
+    # Only for the scan step (the caller must pass them explicitly).
+    secrets:
+      AKEYLESS_ACCESS_ID:
+        required: false
+      AKEYLESS_ACCESS_KEY:
+        required: false
+      AKEYLESS_BUILDER_ACCESS_ID:
+        required: false
+      AKEYLESS_BUILDER_ACCESS_KEY:
+        required: false
+      POSTGRES_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Writing to a branch with the job token is inferred from the docs, the first run proves it. continue-on-error on
+    # PRs keeps a refused push from turning the PR red (the tests are the merge gate, not the publish).
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    # Only this job may write to the repo (push to gh-pages).
+    permissions:
+      contents: write
+    # No concurrency group here: GitHub keeps only ONE waiting job per group, so a queued run's report would be lost.
+    # The script retries a rejected push (3 attempts, fresh clone) instead.
+    # A NEW environment name (auto-created, no protection rules). Its url is the clickable "button" on the run page,
+    # one per run. TODO: verify on the first run where exactly the link shows.
+    environment:
+      name: allure-report
+      url: ${{ steps.url.outputs.url }}
+    steps:
+      # Needed only for scripts/. persist-credentials: false = the token is not left in .git/config.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Report URL
+        id: url
+        run: echo "url=$(./scripts/ci-report-url.sh)" >> "$GITHUB_OUTPUT"
+      # Link FIRST in this job's Job Summary (the later steps add nothing above it).
+      - name: Link in summary
+        env:
+          REPORT_URL: ${{ steps.url.outputs.url }}
+        run: echo "## [Open the Allure report of this run](${REPORT_URL})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download report
+        uses: actions/download-artifact@v7
+        with:
+          name: allure-report
+          path: site
+      # Last check before the report becomes PUBLIC: scan the built report (not only the raw results). The five
+      # secrets are given to this one step only (the caller passes them explicitly; the script never prints them).
+      # Chosen over scanning in the build job: it sits right before the only place data goes public, and report
+      # keeps needing no secrets. Fails closed: found = red job, nothing pushed.
+      - name: Secret scan (report)
+        run: ./scripts/ci-secret-scan.sh site
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      # All logic in one script: orphan gh-pages if missing, copy to runs/<run_id>/, keep newest 20, index, push.
+      - name: Publish to gh-pages
+        run: ./scripts/ci-pages-publish.sh site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}

@@ -1,0 +1,9 @@
+# gitleaks config, used by BOTH the pre-commit hook and scripts/ci-gitleaks.sh (one source of truth).
+# Start from the built-in rule set (AWS keys, GitHub tokens, private keys, generic API keys, ...).
+[extend]
+useDefault = true
+
+# TODO: verify: Akeyless Access ID / Access Key format is not documented, so there is no custom rule for it.
+# The CI runtime scan (scripts/ci-secret-scan.sh) covers the real values separately.
+
+# Add an [[allowlists]] block here only if a FAKE placeholder (for example in .env.example) triggers a finding.

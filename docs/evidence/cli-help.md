@@ -1,4 +1,4 @@
-# CLI evidence: help screens (for the presentation)
+# CLI evidence: help screens (reference)
 
 Captured 2026-12-20 with the Akeyless CLI Version: 1.158.0.e37780c. Help output only: no keys, no secret values.
 

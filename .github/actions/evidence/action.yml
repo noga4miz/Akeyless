@@ -1,0 +1,127 @@
+# Local composite action = the EVIDENCE of a run (Jenkins analogy: archiveArtifacts, but scanned first).
+# Two calls from ci.yml, same action:
+#   step: results = stage raw Allure results, secret scan, upload screenshots / report / traces / raw results
+#   step: logs    = secret scan of the lab logs, upload them on failure (the logs exist only AFTER "Lab down")
+# Rule: nothing is uploaded unless the secret scan found no secret value in the files.
+# Status functions: inside a composite the implicit success() may not behave as in the job (TODO: verify), so every inner
+#   step has an explicit `!cancelled() && ...` condition, independent of earlier failures, and
+#   - "run also after a failed test" and "not when cancelled" are decided in ci.yml (the `if:` of the step that calls this action);
+#   - "only on failure" is decided here from the input job-status (ci.yml passes job.status).
+# The secrets context does not exist here, so the caller passes the five secret values as inputs (used only by the scan).
+# All logic stays in scripts/. All artifacts are kept 7 days (raw results 1 day). The repo is PUBLIC: TODO: verify who can download artifacts.
+name: evidence
+description: Scan for secrets, then upload test evidence as artifacts
+
+inputs:
+  step:
+    description: 'results = test results, logs = lab logs'
+    required: true
+  job-status:
+    description: 'The caller passes the job status (job.status). Failure-only artifacts are uploaded when it is "failure".'
+    required: true
+  akeyless-access-id:
+    required: true
+  akeyless-access-key:
+    required: true
+  akeyless-builder-access-id:
+    required: true
+  akeyless-builder-access-key:
+    required: true
+  postgres-password:
+    required: true
+
+outputs:
+  clean:
+    description: 'true = the scan found no secret value in the results (report/publish need it)'
+    value: ${{ steps.scan.outputs.clean }}
+
+runs:
+  using: composite
+  steps:
+    # ---- step: results ----
+    # Stage the raw Allure results in ONE folder with a fixed layout (allure-raw/env, allure-raw/ui).
+    - name: Stage raw Allure results
+      if: ${{ !cancelled() && inputs.step == 'results' }}
+      shell: bash
+      run: ./scripts/ci-stage-allure.sh
+
+    # Secret scan BEFORE any upload: looks for the literal values (and base64 form) of the secrets in everything that
+    # is uploaded. Prints only file + NAME. Found -> clean=false, the step fails (red), and every upload below is skipped.
+    - name: Secret scan
+      id: scan
+      if: ${{ !cancelled() && inputs.step == 'results' }}
+      shell: bash
+      run: ./scripts/ci-secret-scan.sh allure-raw playwright-ts/test-results playwright-ts/playwright-report
+      env:
+        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
+        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
+        AKEYLESS_BUILDER_ACCESS_ID: ${{ inputs.akeyless-builder-access-id }}
+        AKEYLESS_BUILDER_ACCESS_KEY: ${{ inputs.akeyless-builder-access-key }}
+        POSTGRES_PASSWORD: ${{ inputs.postgres-password }}
+
+    # Screenshots: one per test, always. Step shots live only in the report data folder, so those PNGs are uploaded too;
+    # the full HTML report stays failure-only. if-no-files-found: warn = a missing folder is only a warning.
+    - name: Upload screenshots
+      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' }}
+      uses: actions/upload-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
+      with:
+        name: ui-screenshots
+        path: |
+          playwright-ts/test-results/**/*.png
+          playwright-ts/playwright-report/data/*.png
+        retention-days: 7
+        if-no-files-found: warn
+
+    # Playwright HTML report (includes the step screenshots) only when something failed.
+    - name: Upload Playwright report (failure)
+      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' && inputs.job-status == 'failure' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-report
+        path: playwright-ts/playwright-report/
+        retention-days: 7
+        if-no-files-found: ignore   # the failure may have happened before any test ran
+
+    # Traces can contain typed values: failure only (trace is 'retain-on-failure', so passing tests leave none).
+    - name: Upload traces (failure)
+      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' && inputs.job-status == 'failure' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-traces
+        path: playwright-ts/test-results/**/trace.zip
+        retention-days: 7
+        if-no-files-found: ignore
+
+    # Hand the staged results to the report job (Jenkins: stash/unstash). Internal only, 1 day.
+    # B10.6 keeps typed keys and the DB password out of these dirs. Hidden files are not uploaded.
+    - name: Upload raw Allure results
+      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: allure-results
+        path: allure-raw/
+        retention-days: 1
+        if-no-files-found: warn
+
+    # ---- step: logs ----
+    # Masked lab logs are written by Lab down (and by Lab up on its failure), AFTER the first scan, so they get their own scan.
+    - name: Secret scan (lab logs)
+      id: scanlogs
+      if: ${{ !cancelled() && inputs.step == 'logs' }}
+      shell: bash
+      run: ./scripts/ci-secret-scan.sh lab-logs
+      env:
+        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
+        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
+        AKEYLESS_BUILDER_ACCESS_ID: ${{ inputs.akeyless-builder-access-id }}
+        AKEYLESS_BUILDER_ACCESS_KEY: ${{ inputs.akeyless-builder-access-key }}
+        POSTGRES_PASSWORD: ${{ inputs.postgres-password }}
+
+    - name: Upload lab logs (failure)
+      if: ${{ !cancelled() && inputs.step == 'logs' && steps.scanlogs.outputs.clean == 'true' && inputs.job-status == 'failure' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: lab-logs
+        path: lab-logs/
+        retention-days: 7
+        if-no-files-found: ignore

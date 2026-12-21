@@ -1,0 +1,67 @@
+# Allure report BUILD (called by ci.yml; Jenkins analogy: the "generate HTML report" step, as its own file).
+# Builds ONE Allure report from the raw results: Job Summary, artifact, PR comment with the link.
+# Publishing to gh-pages is a different topic: allure-publish.yml. No secrets needed here.
+name: Allure report
+
+on:
+  workflow_call:   # no inputs, no secrets: the results come from the artifact allure-results of the same run
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: build report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write   # allure-action posts the PR comment
+      checks: write          # allure-action quality gate check
+    steps:
+      - uses: actions/checkout@v7
+      # Where THIS run's report lives after publish (own folder per run); later steps read env.REPORT_URL.
+      - name: Report URL
+        run: echo "REPORT_URL=$(./scripts/ci-report-url.sh)" >> "$GITHUB_ENV"
+      # Node for the allure CLI (ci-allure.sh runs npm ci because node_modules is missing here).
+      # TODO: verify the allure CLI's minimum Node version on the first run
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playwright-ts/package-lock.json
+      # Restore the staged folder; the script skips a stage folder that is missing.
+      - name: Download raw results
+        uses: actions/download-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-21
+        with:
+          name: allure-results
+          path: allure-raw
+      # Writes playwright-ts/allure-report/ (index.html + summary.json; summary.json checked locally 2026-12-21).
+      - name: Build Allure report
+        run: ./scripts/ci-allure.sh
+        env:
+          ALLURE_ENV_DIR: ${{ github.workspace }}/allure-raw/env
+          ALLURE_UI_DIR: ${{ github.workspace }}/allure-raw/ui
+      - name: Upload Allure report
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: playwright-ts/allure-report/
+          retention-days: 7
+          if-no-files-found: warn
+      # Job Summary: link first, then the pass/fail table (script appends markdown to $GITHUB_STEP_SUMMARY).
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci-summary.sh
+        env:
+          SUMMARY_NOTE: "Allure report of this run: ${{ env.REPORT_URL }} (works after the publish workflow has pushed it; artifact allure-report as backup; all runs: the site root)."
+      # Official Allure action: a PR comment (summary table + "full report" link) and a quality gate check.
+      # Reads summary.json from the report folder. Only on pull_request (needs a PR number).
+      - name: Allure PR comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true   # a failed comment / quality gate must not turn "report" red or block publish
+        uses: allure-framework/allure-action@v0.13.0   # pinned: the moving tag @v0 would hold write permissions
+        with:
+          report-directory: playwright-ts/allure-report
+          github-token: ${{ github.token }}
+          remote-href: ${{ env.REPORT_URL }}

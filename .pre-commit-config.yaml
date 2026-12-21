@@ -1,0 +1,9 @@
+# pre-commit framework: runs gitleaks on the STAGED changes at "git commit" and blocks the commit on a finding.
+# Install once:  pip install pre-commit && pre-commit install   (needs Docker for this hook)
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1          # pinned; hook ids in that tag: gitleaks (needs Go), gitleaks-docker, gitleaks-system
+    hooks:
+      - id: gitleaks-docker   # runs the zricethezav/gitleaks image (no Go needed); uses .gitleaks.toml from the repo root
+        # Upstream entry has no image tag (= latest); override it to pin the same version as CI. Other fields stay upstream.
+        entry: zricethezav/gitleaks:v8.30.1 git --pre-commit --redact --staged --verbose
