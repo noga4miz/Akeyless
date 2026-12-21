@@ -447,3 +447,10 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - B10.14 `f6e9699` (one YAML per topic): `.github/workflows/ci.yml` is the orchestrator (triggers, permissions, concurrency, guard, calls); `lint.yml` (job `lint`: gitleaks action + `scripts/ci-lint.sh`); `allure-report.yml` (build report only, allure-action PR comment); `allure-publish.yml` (publish report: `contents: write`, environment `allure-report` url, the 5 secrets only for the scan step). Composite actions in `.github/actions/`: `env`, `tests`, `evidence` (step results: stage raw Allure, secret scan, uploads; step logs: lab-logs scan and upload), `gitleaks`. New scripts: `ci-report-url.sh`, `ci-stage-allure.sh`, `ci-tests.sh`. Run result: pending (not verified).
 - Open TODO: verify on the first red run that the evidence uploads after a failed UI test (`job.status` inside a composite action).
 - New agent rule (ci-cd): "One YAML per topic".
+
+## 2026-12-21 - B8 UI login and session tests (3 tests)
+- Branch `akeyless/B8-ui-static-secret`, worktree `/home/ubuntu/Akeyless-B8`, not committed yet.
+- Scope: tests-ideas section 1 has 5 ideas; by user decision it was cut from 5 to 3: B8-1.1 (saved session opens home), B8-1.2 (wrong key shows "Authentication failed.", fake values), B8-1.5 (Sign Out). B8-1.3 (empty fields) and B8-1.4 (protected page without session) are planned only.
+- Files: `tests/login.spec.ts`, `tests/logout.spec.ts`, `pages/ConsolePage.ts`, `utils/allure-meta.ts`, `utils/steps.ts`, UI map `playwright-ts/docs/ui-map.md`.
+- Finding: Sign Out ends the token on the server (not only in the browser).
+- Status: 3 tests written and reviewed (PASS). CI run pending (not verified). Merge needs the user's approval.

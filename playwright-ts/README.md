@@ -9,7 +9,9 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 | `pages/LoginPage.ts` | Page object for the login page |
 | `locators/locators.json` | All locators in one file |
 | `utils/locators.ts` | `loc()` helper that reads the locators |
-| `tests/login.spec.ts` | Smoke test (uses the saved login) |
+| `tests/login.spec.ts` | B8-1.1 saved session opens the home page, B8-1.2 wrong key is rejected |
+| `tests/logout.spec.ts` | B8-1.5 Sign Out |
+| `docs/ui-map.md` (in `playwright-ts/`) | Map of the console UI (pages, locators, notes) |
 
 ## Run on the host
 ```
