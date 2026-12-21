@@ -13,14 +13,11 @@ inputs:
 runs:
   using: composite
   steps:
-    # HOST_UID/GID keep the mounted folder writable (the runner user is probably not uid 1000).
+    # The script sets HOST_UID/GID and runs docker compose.
     # Only the tests' own login is in env; compose reads the rest from ../.env. The builder key is not here.
     - name: UI tests
       shell: bash
       env:
         AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
         AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
-      run: |
-        HOST_UID="$(id -u)"; HOST_GID="$(id -g)"
-        export HOST_UID HOST_GID
-        cd docker && docker compose --env-file ../.env --profile tests run --rm playwright
+      run: ./scripts/ci-tests.sh

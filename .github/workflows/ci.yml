@@ -1,12 +1,13 @@
-# The single CI workflow (Jenkins analogy: one Jenkinsfile with several stages = jobs).
+# The CI orchestrator (Jenkins analogy: the top Jenkinsfile that only calls the stage pipelines).
+# One topic per file: lint.yml, allure-report.yml, allure-publish.yml, and actions in .github/actions/ (env, tests, evidence, gitleaks).
 name: CI
 
 # Triggers:
 #  - workflow_dispatch: the "Run workflow" button in the Actions tab (only works once the file is on main).
-#  - pull_request to main: runs on the PR from the task branch BEFORE the merge 
+#  - pull_request to main: runs on the PR from the task branch BEFORE the merge.
 #    Never pull_request_target (it would give secrets to PR code). The repo is public: PRs from forks get
 #    NO secrets, so the guard below makes the env-and-tests job FAIL (red) there instead of a false green.
-#  - push to main: a merge into main runs CI again and publishes its report to the gh-pages branch (allure-report.yml).
+#  - push to main: a merge into main runs CI again and publishes its report to the gh-pages branch (allure-publish.yml).
 #    Without secrets the guard keeps the manual-run behavior there (green, SKIPPED); only pull_request goes red.
 # No schedule.
 on:
@@ -27,32 +28,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Stage 1: static checks. Uses no secrets, so it is safe to run anywhere.
+  # Stage 1: static checks (own file lint.yml: gitleaks + scripts/ci-lint.sh). Uses no secrets, so it is safe anywhere.
   lint:
-    runs-on: ubuntu-latest   # GitHub-hosted VM (Docker, Node, Python preinstalled; Compose v2: TODO: verify on first run)
-    timeout-minutes: 10      # kill the job if it hangs
-    steps:
-      # Get the repo code onto the runner (like "checkout scm" in Jenkins).
-      - uses: actions/checkout@v7        # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
-        with:
-          fetch-depth: 0                 # full history, so gitleaks can scan every commit of the PR
-      # Secret scan of the committed history (gitleaks, pinned Docker image, findings redacted).
-      # Same config as the pre-commit hook (.gitleaks.toml). Separate from the runtime scan of artifacts.
-      - run: ./scripts/ci-gitleaks.sh
-      # Install Node (needed by "npm ci" and tsc inside the script).
-      - uses: actions/setup-node@v7      # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: playwright-ts/package-lock.json
-      # Install Python (py_compile and the YAML check inside the script).
-      - uses: actions/setup-python@v7    # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
-        with:
-          python-version: '3.12'
-      # PyYAML is used by the script's YAML check (not guaranteed on the runner's Python).
-      - run: python -m pip install pyyaml
-      # All the logic lives in the script, so the same command works on a laptop.
-      - run: ./scripts/ci-lint.sh
+    uses: ./.github/workflows/lint.yml
 
   # Stage 2: environment + tests (Jenkins: a stage on its own agent). Starts the lab ONCE on the runner
   # (Gateway + Postgres via docker compose, same as locally) and runs both test stages against it.
@@ -66,7 +44,7 @@ jobs:
     outputs:
       ready: ${{ steps.guard.outputs.ready }}
       # clean=true only when the secret scan found no secret value in the files to be uploaded. report/publish need it.
-      clean: ${{ steps.scan.outputs.clean }}
+      clean: ${{ steps.evidence.outputs.clean }}
     steps:
       # TODO: consider pinning to full commit SHAs (public repo with real secrets)
       - uses: actions/checkout@v7
@@ -131,74 +109,22 @@ jobs:
           akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}
           akeyless-access-key: ${{ secrets.AKEYLESS_ACCESS_KEY }}
 
-      # Stage the raw Allure results in ONE folder with a fixed layout (allure-raw/env, allure-raw/ui).
-      # Uploading the two source paths directly would drop the common parent folder when only one of them exists.
-      - name: Stage raw Allure results
+      # Evidence, part 1 (local action .github/actions/evidence): stage raw Allure results, secret scan, uploads
+      # (screenshots always; Playwright report + traces only on failure; raw results for the report job).
+      # The status checks live HERE (an action cannot see the job's earlier steps): !cancelled() = also after failed tests.
+      # job-status is passed so the action knows whether to upload the failure-only artifacts.
+      - name: Evidence (results)
+        id: evidence
         if: steps.guard.outputs.ready == 'true' && !cancelled()
-        run: |
-          mkdir -p allure-raw
-          if [ -d allure-results/env ]; then cp -r allure-results/env allure-raw/env; fi
-          if [ -d playwright-ts/allure-results/ui ]; then cp -r playwright-ts/allure-results/ui allure-raw/ui; fi
-
-      # Secret scan BEFORE any upload: looks for the literal values (and base64 form) of the secrets in everything that
-      # is uploaded. Prints only file + NAME. Found -> clean=false, the step fails (red), and every upload below is skipped.
-      - name: Secret scan
-        id: scan
-        if: steps.guard.outputs.ready == 'true' && !cancelled()
-        run: ./scripts/ci-secret-scan.sh allure-raw playwright-ts/test-results playwright-ts/playwright-report
-        env:
-          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
-          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
-          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
-          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-
-      # Artifacts (Jenkins: archiveArtifacts). All kept 7 days. The repo is PUBLIC: artifacts may be downloadable by
-      # anyone who can see the repo (TODO: verify). The login setup fields are masked in screenshots (B7); report/traces/logs only on failure.
-      # Screenshots: one per test, always. Step shots (evidence.ts) live only in the report data folder, so that
-      # folder's PNGs are uploaded too; the full HTML report itself stays failure-only. !cancelled() = upload on pass and fail, not on a cancelled run.
-      # if-no-files-found: warn = a missing folder (e.g. Lab up failed, no UI run) is only a warning, not a red job.
-      - name: Upload screenshots
-        if: steps.scan.outputs.clean == 'true' && !cancelled()
-        uses: actions/upload-artifact@v7   # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
+        uses: ./.github/actions/evidence
         with:
-          name: ui-screenshots
-          path: |
-            playwright-ts/test-results/**/*.png
-            playwright-ts/playwright-report/data/*.png
-          retention-days: 7
-          if-no-files-found: warn
-
-      # Playwright HTML report (includes the step screenshots) only when something failed.
-      - name: Upload Playwright report (failure)
-        if: steps.scan.outputs.clean == 'true' && failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: playwright-ts/playwright-report/
-          retention-days: 7
-          if-no-files-found: ignore   # the failure may have happened before any test ran
-
-      # Traces can contain typed values: failure only (trace is 'retain-on-failure', so passing tests leave none).
-      - name: Upload traces (failure)
-        if: steps.scan.outputs.clean == 'true' && failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-traces
-          path: playwright-ts/test-results/**/trace.zip
-          retention-days: 7
-          if-no-files-found: ignore
-
-      # Hand the staged results to the report job (Jenkins: stash/unstash). Internal only, 1 day.
-      # B10.6 keeps typed keys and the DB password out of these dirs. Hidden files are not uploaded.
-      - name: Upload raw Allure results
-        if: steps.scan.outputs.clean == 'true' && !cancelled()
-        uses: actions/upload-artifact@v7
-        with:
-          name: allure-results
-          path: allure-raw/
-          retention-days: 1
-          if-no-files-found: warn
+          step: results
+          job-status: ${{ job.status }}
+          akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          akeyless-access-key: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          akeyless-builder-access-id: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          akeyless-builder-access-key: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          postgres-password: ${{ secrets.POSTGRES_PASSWORD }}
       # B11 step: pending user decision (fetching a Dynamic Secret from the runner would call api.akeyless.io).
 
       # Always tear down, even if a test failed or the guard skipped (it exits 0 when there is no .env).
@@ -211,45 +137,46 @@ jobs:
         with:
           step: down
 
-      # Masked lab logs are written by Lab down (and by Lab up on its failure), AFTER the first scan. So they get their
-      # own second scan here (simpler than moving every upload below Lab down). Same script, same secrets.
-      - name: Secret scan (lab logs)
-        id: scanlogs
+      # Evidence, part 2: the masked lab logs are written by Lab down (and by Lab up on its failure), AFTER part 1,
+      # so they are scanned and uploaded here (failure only).
+      - name: Evidence (lab logs)
         if: steps.guard.outputs.ready == 'true' && !cancelled()
-        run: ./scripts/ci-secret-scan.sh lab-logs
-        env:
-          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
-          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
-          AKEYLESS_BUILDER_ACCESS_ID: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
-          AKEYLESS_BUILDER_ACCESS_KEY: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-
-      # failure() is still true here because an earlier step failed (a failing Lab down would also count).
-      - name: Upload lab logs (failure)
-        if: steps.scanlogs.outputs.clean == 'true' && failure()
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/evidence
         with:
-          name: lab-logs
-          path: lab-logs/
-          retention-days: 7
-          if-no-files-found: ignore
+          step: logs
+          job-status: ${{ job.status }}
+          akeyless-access-id: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          akeyless-access-key: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          akeyless-builder-access-id: ${{ secrets.AKEYLESS_BUILDER_ACCESS_ID }}
+          akeyless-builder-access-key: ${{ secrets.AKEYLESS_BUILDER_ACCESS_KEY }}
+          postgres-password: ${{ secrets.POSTGRES_PASSWORD }}
 
-  # Stage 3: the Allure report, built, commented on the PR and published. All of it lives in its own file
-  # (reusable workflow = a called pipeline, like a Jenkins shared-library pipeline). It is a workflow and not a
-  # composite action because publish needs job-level permissions and an environment.
-  # needs gives success() by default, so a failed test job would skip it. !cancelled() lifts that: the report is
-  # built after failed tests too. Skipped when ready != 'true' (guard skipped on a manual run, or red PR without secrets).
-  # Only the five secrets are passed (explicitly, no "secrets: inherit"): the publish job scans the built report with
-  # them before it goes public. A called workflow can only get permissions the caller grants (union set here).
+  # Stage 3: build the Allure report (own file allure-report.yml; a reusable workflow = a called pipeline, like a
+  # Jenkins shared-library pipeline). needs gives success() by default, so a failed test job would skip it.
+  # !cancelled() lifts that: the report is built after failed tests too. Skipped when ready != 'true' (guard skipped
+  # on a manual run, or red PR without secrets) or when the secret scan was not clean. No secrets are passed.
   report:
     name: allure report
     needs: env-and-tests
     if: ${{ !cancelled() && needs.env-and-tests.outputs.ready == 'true' && needs.env-and-tests.outputs.clean == 'true' }}
     permissions:
-      contents: write       # publish: push to the gh-pages branch
+      contents: read
       pull-requests: write  # allure-action: PR comment
       checks: write         # allure-action: quality gate check
     uses: ./.github/workflows/allure-report.yml
+
+  # Stage 4: publish the built report to gh-pages (own file allure-publish.yml). Not for fork PRs: their token is
+  # read-only (and they get no secrets, so the report would not have been built anyway).
+  # Only the five secrets are passed (explicitly, no "secrets: inherit"): the scan of the built report before it goes public.
+  publish:
+    name: allure publish
+    needs: report
+    if: >-
+      ${{ !cancelled() && needs.report.result == 'success' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    permissions:
+      contents: write       # push to the gh-pages branch
+    uses: ./.github/workflows/allure-publish.yml
     secrets:
       AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
       AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}

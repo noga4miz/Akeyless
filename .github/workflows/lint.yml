@@ -1,0 +1,36 @@
+# Lint stage (called by ci.yml; Jenkins analogy: the "static checks" stage as its own pipeline file).
+# Uses no secrets, so it is safe to run anywhere. All logic lives in scripts/ci-lint.sh (runs locally too).
+name: Lint
+
+on:
+  workflow_call:   # no inputs, no secrets
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest   # GitHub-hosted VM (Docker, Node, Python preinstalled; Compose v2: TODO: verify on first run)
+    timeout-minutes: 10      # kill the job if it hangs
+    steps:
+      # Get the repo code onto the runner (like "checkout scm" in Jenkins).
+      - uses: actions/checkout@v7        # tag v7 seen via git ls-remote on 2026-12-20; first run still proves it
+        with:
+          fetch-depth: 0                 # full history, so gitleaks can scan every commit of the PR
+      # Secret scan of the committed history (its own action: .github/actions/gitleaks).
+      - name: Secret scan (git history)
+        uses: ./.github/actions/gitleaks
+      # Install Node (needed by "npm ci" and tsc inside the script).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playwright-ts/package-lock.json
+      # Install Python (py_compile and the YAML check inside the script).
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # PyYAML is used by the script's YAML check (not guaranteed on the runner's Python).
+      - run: python -m pip install pyyaml
+      # All the logic lives in the script, so the same command works on a laptop.
+      - run: ./scripts/ci-lint.sh
