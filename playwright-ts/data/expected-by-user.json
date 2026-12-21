@@ -48,5 +48,64 @@
     "builder": {
       "result": "pass"
     }
+  },
+  "B8.1-1": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.1-2": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.1-3": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.1-4": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.2-1": {
+    "restricted": {
+      "result": "skip",
+      "reason": "the restricted user must not create items; the refusal is tested in B8.4"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.3-1": {
+    "restricted": {
+      "result": "skip",
+      "reason": "the restricted user must not create items; the refusal is tested in B8.4"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.4-1": {
+    "restricted": {
+      "result": "denied"
+    },
+    "builder": {
+      "result": "skip",
+      "reason": "the builder user may create; that is B8.2"
+    }
   }
 }

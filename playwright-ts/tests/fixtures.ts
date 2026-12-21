@@ -3,6 +3,7 @@ import { ConsolePage } from '../pages/ConsolePage';
 import { GatewaysPage } from '../pages/GatewaysPage';
 import { ItemsPage } from '../pages/ItemsPage';
 import { LoginPage } from '../pages/LoginPage';
+import created from '../data/static-secret-create.json';
 import { credentialsOf, UserName } from '../utils/users';
 
 // Test ideas source: docs-he/tests-ideas (ids like B20-2.1 = task B20, idea 2.1).
@@ -17,6 +18,8 @@ export const test = base.extend<{
   itemsPage: ItemsPage;
   gatewaysPage: GatewaysPage;
   loggedIn: void;
+  secretName: string;
+  registerSecretCleanup: () => void;
 }>({
   userName: ['', { option: true }],
 
@@ -46,6 +49,19 @@ export const test = base.extend<{
   loggedIn: async ({ loginPage, account }, use) => {
     await loginPage.loginAs(account);
     await use();
+  },
+
+  // A unique name for the secret a test creates (no item is made by this fixture).
+  secretName: async ({}, use) => {
+    await use(`${created.prefix}${Date.now()}`);
+  },
+
+  // Call it BEFORE creating anything (and after a skip check): after the test, also when it failed, every item whose
+  // name starts with the test prefix is deleted (like a pytest yield fixture). A skipped user never arms it, so never deletes.
+  registerSecretCleanup: async ({ loggedIn, itemsPage }, use) => {
+    let armed = false;
+    await use(() => { armed = true; });
+    if (armed) await itemsPage.deleteLeftovers(created.prefix);
   },
 });
 
