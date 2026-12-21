@@ -71,6 +71,19 @@ export class LoginPage {
     }, this.secretFields());
   }
 
+  // The whole login used by the login test and the page tests (one place). If it fails, the typed values are removed from
+  // the form BEFORE the error is thrown, so the automatic failure screenshot (taken at the end of the test) cannot show them.
+  async loginAs(account: { accessId: string; accessKey: string }) {
+    try {
+      await this.openAccessKeyLogin();
+      await this.signInWith(account.accessId, account.accessKey);
+      await this.expectSessionIsLoggedIn();
+    } catch (error) {
+      await this.fillCredentials('', '').catch(() => {}); // the form may be gone; then nothing is typed anymore
+      throw error;
+    }
+  }
+
   async expectStillOnLoginPage() {
     await step(this.page, 'Check the login page is still shown and no session started', async () => {
       await expect(loc(this.page, 'login.signIn')).toBeVisible();
@@ -93,5 +106,25 @@ export class LoginPage {
       await expect(this.page).toHaveURL(/\/console\/(\?.*)?$/);
       await expect(loc(this.page, 'nav.items')).toBeHidden();
     }, this.secretFields());
+  }
+
+  // B8-1.3: Sign in with both fields empty. The form marks them required and shows a text under each field.
+  async submitEmptyForm() {
+    await step(this.page, 'Click Sign in with both fields empty', async () => {
+      await this.signIn();
+    });
+  }
+
+  async expectRequiredMessages(fields: string[]) {
+    await step(this.page, `Check the "required" text under: ${fields.join(', ')}`, async () => {
+      for (const field of fields) await expect(loc(this.page, 'login.required', { field })).toBeVisible();
+    });
+  }
+
+  // B8-1.4: a protected page opened by URL without a session ends on the login page.
+  async openProtectedPageByUrl(url: string) {
+    await step(this.page, `Open ${url} directly by URL, without a session`, async () => {
+      await this.page.goto(url);
+    });
   }
 }

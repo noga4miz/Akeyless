@@ -40,6 +40,14 @@ export default defineConfig({
       testMatch: /tests\/login\.spec\.ts/,
       use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
     })),
+    // Page tests (navigation, items, gateway): the same users. The login happens in a fixture with masked pictures; the
+    // automatic screenshot is ON here because the typed key is gone from the page after Sign in and the avatar menu stays closed.
+    // Trace stays off: a trace would record the typed key.
+    ...userNames().map((name) => ({
+      name: `${name}-pages`,
+      testMatch: /tests\/(navigation|items|gateways)\.spec\.ts/,
+      use: { userName: name, trace: 'off' as const },
+    })),
     // Negative tests that need no user: they run once, with the automatic screenshot (only fake values are typed).
     {
       name: 'negative',

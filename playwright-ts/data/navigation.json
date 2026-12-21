@@ -1,0 +1,20 @@
+{
+  "_comment": "Side-menu links of the console (observed, gateway 5.9.0, aria snapshot). One row = one test case of B20-2.1. Add a row for a new link; no code change.",
+  "pages": [
+    {
+      "link": "Home",
+      "url": "/console/home",
+      "title": "Home"
+    },
+    {
+      "link": "Items",
+      "url": "/console/items",
+      "title": "Items"
+    },
+    {
+      "link": "Gateways",
+      "url": "/console/gateways",
+      "title": "Gateways"
+    }
+  ]
+}
