@@ -1,14 +1,7 @@
-# Local composite action = the EVIDENCE of a run (Jenkins analogy: archiveArtifacts, but scanned first).
-# Two calls from ci.yml, same action:
-#   step: results = stage raw Allure results, secret scan, upload screenshots / report / traces / raw results
-#   step: logs    = secret scan of the lab logs, upload them on failure (the logs exist only AFTER "Lab down")
-# Rule: nothing is uploaded unless the secret scan found no secret value in the files.
-# Status functions: inside a composite the implicit success() may not behave as in the job (TODO: verify), so every inner
-#   step has an explicit `!cancelled() && ...` condition, independent of earlier failures, and
-#   - "run also after a failed test" and "not when cancelled" are decided in ci.yml (the `if:` of the step that calls this action);
-#   - "only on failure" is decided here from the input job-status (ci.yml passes job.status).
-# The secrets context does not exist here, so the caller passes the five secret values as inputs (used only by the scan).
-# All logic stays in scripts/. All artifacts are kept 7 days (raw results 1 day). The repo is PUBLIC: TODO: verify who can download artifacts.
+# Local composite action = EVIDENCE helper (Jenkins analogy: archiveArtifacts, after a secret scan).
+# Not called from ci.yml: the "tests" action calls it (step: results) and the "env" action calls it (step: logs).
+# The secret values are NOT passed in: ci-secret-scan.sh reads them from the .env that "env up" wrote, so this action
+# must run while that .env still exists (the env action deletes it as its very last teardown step).
 name: evidence
 description: Scan for secrets, then upload test evidence as artifacts
 
@@ -16,18 +9,8 @@ inputs:
   step:
     description: 'results = test results, logs = lab logs'
     required: true
-  job-status:
-    description: 'The caller passes the job status (job.status). Failure-only artifacts are uploaded when it is "failure".'
-    required: true
-  akeyless-access-id:
-    required: true
-  akeyless-access-key:
-    required: true
-  akeyless-builder-access-id:
-    required: true
-  akeyless-builder-access-key:
-    required: true
-  postgres-password:
+  failed:
+    description: 'true = something failed, so the failure-only artifacts (report, traces, lab logs) are uploaded. The caller computes it.'
     required: true
 
 outputs:
@@ -52,12 +35,6 @@ runs:
       if: ${{ !cancelled() && inputs.step == 'results' }}
       shell: bash
       run: ./scripts/ci-secret-scan.sh allure-raw playwright-ts/test-results playwright-ts/playwright-report
-      env:
-        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
-        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
-        AKEYLESS_BUILDER_ACCESS_ID: ${{ inputs.akeyless-builder-access-id }}
-        AKEYLESS_BUILDER_ACCESS_KEY: ${{ inputs.akeyless-builder-access-key }}
-        POSTGRES_PASSWORD: ${{ inputs.postgres-password }}
 
     # Screenshots: one per test, always. Step shots live only in the report data folder, so those PNGs are uploaded too;
     # the full HTML report stays failure-only. if-no-files-found: warn = a missing folder is only a warning.
@@ -74,7 +51,7 @@ runs:
 
     # Playwright HTML report (includes the step screenshots) only when something failed.
     - name: Upload Playwright report (failure)
-      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' && inputs.job-status == 'failure' }}
+      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' && inputs.failed == 'true' }}
       uses: actions/upload-artifact@v7
       with:
         name: playwright-report
@@ -84,7 +61,7 @@ runs:
 
     # Traces can contain typed values: failure only (trace is 'retain-on-failure', so passing tests leave none).
     - name: Upload traces (failure)
-      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' && inputs.job-status == 'failure' }}
+      if: ${{ !cancelled() && inputs.step == 'results' && steps.scan.outputs.clean == 'true' && inputs.failed == 'true' }}
       uses: actions/upload-artifact@v7
       with:
         name: playwright-traces
@@ -110,15 +87,9 @@ runs:
       if: ${{ !cancelled() && inputs.step == 'logs' }}
       shell: bash
       run: ./scripts/ci-secret-scan.sh lab-logs
-      env:
-        AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
-        AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
-        AKEYLESS_BUILDER_ACCESS_ID: ${{ inputs.akeyless-builder-access-id }}
-        AKEYLESS_BUILDER_ACCESS_KEY: ${{ inputs.akeyless-builder-access-key }}
-        POSTGRES_PASSWORD: ${{ inputs.postgres-password }}
 
     - name: Upload lab logs (failure)
-      if: ${{ !cancelled() && inputs.step == 'logs' && steps.scanlogs.outputs.clean == 'true' && inputs.job-status == 'failure' }}
+      if: ${{ !cancelled() && inputs.step == 'logs' && steps.scanlogs.outputs.clean == 'true' && inputs.failed == 'true' }}
       uses: actions/upload-artifact@v7
       with:
         name: lab-logs

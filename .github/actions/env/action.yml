@@ -1,14 +1,17 @@
-# Local composite action = the ENVIRONMENT part of CI (Jenkins analogy: a shared-library step).
-# One file for everything about the lab: install, start, check, stop. It is called three times from ci.yml,
-# so the lab is started ONCE and lives on the same runner for the whole job.
-# A composite action has no "post" step, so "always stop the lab" is the caller's job (a call with step: down, if: always()).
-# The secrets context does not exist here, so the caller passes values as inputs. All logic stays in scripts/.
+# FUNCTION 1 of CI = build the machine (Jenkins analogy: a shared-library step "setupEnvironment").
+# Called twice from ci.yml on the SAME runner, so the lab (Gateway + Postgres) is started ONCE:
+#   step: up   = guard (are the secrets there?) -> Python -> .env + lab up -> Akeyless CLI
+#   step: down = save masked lab logs, stop the lab, scan + upload the lab logs (failure only), delete .env
+# A composite action has no "post" step, so "always stop the lab" is the caller's job (second call, if: always()).
+# The secrets context does not exist here, so ci.yml passes the values ONCE, as inputs of "up". Later calls
+# (tests, down) read what they need from the .env that "up" wrote, so no secret is passed twice.
+# All logic stays in scripts/.
 name: env
-description: Lab environment (Gateway + Postgres) - up, checks, down
+description: Lab environment (Gateway + Postgres) - up and down
 
 inputs:
   step:
-    description: 'up = install Python + start the lab, cli = install the Akeyless CLI + profiles, checks = pytest checks, down = stop the lab'
+    description: 'up = guard + install + start the lab, down = stop the lab + lab-log evidence'
     required: true
   # The rest is needed by "up" only (the script writes .env from them). Never echoed.
   akeyless-access-id:
@@ -32,10 +35,20 @@ inputs:
   cluster-name:
     description: Own gateway cluster name for CI (different from the local one). The default lives in ci.yml only.
     required: false
+  # Needed by "down" only. The caller passes the job status (allowed in with:, not inside an action).
+  job-status:
+    description: 'Status of the job so far (job.status). The lab logs are uploaded only when it is "failure" (a cancelled run uploads nothing).'
+    required: false
+
+outputs:
+  ready:
+    description: 'true = the guard found all secrets and the lab is up; false = skipped or red guard (up only)'
+    value: ${{ steps.up.outputs.ready }}
 
 runs:
   using: composite
   steps:
+    # ---- step: up ----
     # shell: is required on every run step in a composite action.
     - name: Install Python
       if: inputs.step == 'up'
@@ -43,11 +56,14 @@ runs:
       with:
         python-version: '3.12'
 
-    # Writes .env from this step's env, starts gateway + postgres, seeds the table, waits until ready.
-    - name: Install / Setup lab
+    # ONE script: guard -> write .env + start Gateway/Postgres + wait -> Akeyless CLI + profiles.
+    # Guard, missing secrets: manual/push run = notice "SKIPPED", green, ready=false; pull_request = ::error::, red
+    # (ready=false is written before the exit). Output "ready" feeds the tests call and the report job.
+    - name: Guard, lab up, CLI
+      id: up
       if: inputs.step == 'up'
       shell: bash
-      run: ./scripts/ci-lab-up.sh
+      run: ./scripts/ci-env-up.sh
       env:
         AKEYLESS_ACCESS_ID: ${{ inputs.akeyless-access-id }}
         AKEYLESS_ACCESS_KEY: ${{ inputs.akeyless-access-key }}
@@ -60,22 +76,25 @@ runs:
         AKEYLESS_ITEM_NAME: ${{ inputs.akeyless-item-name }}
         CLUSTER_NAME: ${{ inputs.cluster-name }}
 
-    # Environment setup: the Akeyless CLI (pinned version, sha256 checked) and one profile per user.
-    # Runs after "up" because the script reads the keys from the .env that "up" wrote (so no extra secrets are passed here).
-    # The Playwright container mounts the result read-only (docker-compose.yml). Must run before the tests.
-    - name: Install Akeyless CLI
-      if: inputs.step == 'cli'
-      shell: bash
-      run: ./scripts/install-akeyless-cli.sh
-
-    # Stage "Environment": pytest checks. They read the .env file written above (no secrets in env here).
-    - name: Environment checks
-      if: inputs.step == 'checks'
-      shell: bash
-      run: ./scripts/ci-checks.sh
-
-    # Saves masked logs, removes containers + volumes, deletes the CI-written .env (exits 0 when there is no .env).
+    # ---- step: down ----
+    # Saves masked logs and removes containers + volumes. Output lab=false when there was no .env (guard skipped).
+    # The .env is kept until the end of this step list: the secret scan below reads the values from it.
     - name: Lab down
+      id: down
       if: inputs.step == 'down'
       shell: bash
       run: ./scripts/ci-lab-down.sh
+
+    # The masked lab logs are written by Lab down (and by "up" on its failure): scan them, upload on failure only.
+    - name: Evidence (lab logs)
+      if: ${{ !cancelled() && inputs.step == 'down' && steps.down.outputs.lab == 'true' }}
+      uses: ./.github/actions/evidence
+      with:
+        step: logs
+        failed: ${{ inputs.job-status == 'failure' }}
+
+    # Last: delete the CI-written .env (it holds the secrets). always() so it also happens after a scan failure.
+    - name: Remove .env
+      if: ${{ always() && inputs.step == 'down' }}
+      shell: bash
+      run: ./scripts/ci-lab-down.sh remove-env
