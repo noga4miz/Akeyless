@@ -105,6 +105,8 @@ services:
       AKEYLESS_CLI_NON_INTERACTIVE: "true"
       # Inside a container 127.0.0.1 is the container itself: reach the gateway by its service name.
       BASE_URL: http://gateway:8000
+      # B8.3: where the UI tests find the CLI binary and its profiles (the mount above); without it the CLI test skips.
+      AKEYLESS_TOOLS_DIR: /opt/tools
       # Only the login values of the two test users (from ../.env or CI secrets), not the whole .env.
       # No ":?" guard here: compose reads the whole file, so it would break "up -d" without the tests profile.
       # An empty value is fine: playwright-ts/utils/users.ts fails the test with a clear error naming the variable.
