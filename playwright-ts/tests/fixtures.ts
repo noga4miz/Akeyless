@@ -58,8 +58,8 @@ export const test = base.extend<{
   },
 
   // Call it BEFORE creating anything (and after a skip check): after the test, also when it failed, the secret named
-  // secretName is deleted (like a pytest yield fixture). Only this test's own secret: parallel workers do not touch each other's.
-  // A skipped user never arms it, so never deletes.
+  // secretName is deleted (like a pytest yield fixture). Only this test's own secret: parallel workers and runs do not touch
+  // each other's. A skipped user never arms it, so never deletes.
   registerSecretCleanup: async ({ loggedIn, itemsPage, secretName }, use) => {
     let armed = false;
     await use(() => { armed = true; });

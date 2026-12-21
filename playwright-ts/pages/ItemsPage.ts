@@ -220,7 +220,7 @@ export class ItemsPage {
   }
 
   // Deletes the test's OWN secret (and nothing else): filters by its full name, opens the row, deletes it. Does nothing when
-  // the secret does not exist (the test failed before Finish). Parallel workers never touch each other's secrets.
+  // the secret does not exist (the test failed before Finish). Parallel workers and parallel runs never touch each other's secrets.
   async deleteByName(name: string, prefix: string) {
     if (!name.startsWith(prefix)) throw new Error(`Refusing to delete "${name}": it does not start with "${prefix}"`);
     await this.open();
