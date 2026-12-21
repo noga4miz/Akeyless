@@ -16,6 +16,15 @@
       "user": "builder",
       "exitCode": 0,
       "jsonKeys": ["token", "expiration"]
+    },
+    {
+      "id": "B19.2-1",
+      "title": "auth with a wrong key is refused (user restricted, fake key)",
+      "kind": "Negative",
+      "user": "restricted",
+      "accessKey": "ZmFrZWZha2VmYWtlZmFrZQ==",
+      "exitCode": 1,
+      "errorText": "401 Unauthorized, Error: AuthenticationFailed"
     }
   ]
 }
