@@ -38,8 +38,9 @@ SECRET_VALUES = [v for k, v in ENV.items() if v and len(v) >= 8 and re.search("(
 
 def run(cmd, extra_env=None, timeout=120):
     """Run a command, return (exit code, stdout+stderr). One helper for every check."""
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                       cwd=ROOT, env={**os.environ, **(extra_env or {})})
+    # AKEYLESS_CLI_NON_INTERACTIVE: on a machine with no ~/.akeyless (CI runner) any CLI call starts a first-use wizard
+    env = {**os.environ, "AKEYLESS_CLI_NON_INTERACTIVE": "true", **(extra_env or {})}
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=ROOT, env=env)
     return p.returncode, p.stdout + p.stderr
 
 
