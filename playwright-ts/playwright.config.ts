@@ -32,23 +32,31 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
-    // One project per user from data/akeyless-users.json (restricted, builder): the same functional tests run
-    // for each user (like a parametrized fixture in pytest). "userName" is read by tests/fixtures.ts.
-    // The tests type the real key and open the avatar menu (shows the Access ID), so the automatic
-    // screenshot and trace are off; only the masked step pictures are kept. No saved login state:
-    // Sign Out ends the token on the server, so every test logs in by itself.
+    // Per user (from data/akeyless-users.json: restricted, builder) there are three projects; "userName" is read by tests/fixtures.ts.
+    // 1. "<user>-setup": logs in ONCE by typing the key and saves the login to auth/<user>.json (tests/auth.setup.ts).
+    //    The key is typed there, so screenshot, trace and video are off.
     ...userNames().map((name) => ({
-      name,
-      testMatch: /tests\/login\.spec\.ts/,
-      use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
+      name: `${name}-setup`,
+      testMatch: /tests\/auth\.setup\.ts/,
+      use: { userName: name, screenshot: 'off' as const, trace: 'off' as const, video: 'off' as const },
     })),
-    // Page tests (navigation, items, gateway): the same users. The login happens in a fixture with masked pictures; the
-    // automatic screenshot is ON here because the typed key is gone from the page after Sign in and the avatar menu stays closed.
-    // Trace stays off: a trace would record the typed key.
+    // 2. "<user>-pages": page tests (navigation, items, gateway). They wait for the setup, load the saved login and open the
+    //    console already logged in (the fixture "loggedIn"). No key is typed, so the automatic screenshot is ON.
+    //    Trace stays off.
     ...userNames().map((name) => ({
       name: `${name}-pages`,
       testMatch: /tests\/(navigation|items|items-create-form|items-create|gateways)\.spec\.ts/,
-      use: { userName: name, trace: 'off' as const },
+      dependencies: [`${name}-setup`],
+      use: { userName: name, trace: 'off' as const, storageState: `auth/${name}.json` },
+    })),
+    // 3. "<user>": the login test. It types the key and opens the avatar menu (shows the Access ID), so screenshot and trace
+    //    are off; only the masked step pictures are kept. NO saved login (fresh browser) because Sign Out may end the token on
+    //    the server. It depends on the "-pages" projects so that it runs last and cannot break their saved login.
+    ...userNames().map((name) => ({
+      name,
+      testMatch: /tests\/login\.spec\.ts/,
+      dependencies: [`${name}-pages`],
+      use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
     })),
     // Negative tests that need no user: they run once, with the automatic screenshot (only fake values are typed).
     {

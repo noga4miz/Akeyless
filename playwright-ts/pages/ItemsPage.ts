@@ -1,6 +1,12 @@
 import { expect, Page } from '@playwright/test';
+import created from '../data/static-secret-create.json';
+import form from '../data/static-secret-form.json';
 import { loc } from '../utils/locators';
 import { step } from '../utils/steps';
+
+// What is typed in one format: textbox name -> fake value, and the button pressed after typing (Key/value: "Add").
+type FormatData = { fill?: Record<string, string>; add?: string };
+const formats = form.formats as Record<string, FormatData>;
 
 // The Items screen (/console/items): filter box, New menu, list, the Create Static Secret form and the delete dialog.
 // Reading functions change nothing. Writing functions (createStaticSecret, deleteByName) work ONLY on names with the test prefix.
@@ -45,7 +51,7 @@ export class ItemsPage {
     });
   }
 
-  // ---- Create Static Secret form (Items > New > Static Secret). READ ONLY: Finish is never pressed. ----
+  // ---- Create Static Secret form (Items > New > Static Secret). Only createStaticSecret presses Finish. ----
 
   async openStaticSecretForm() {
     await this.open();
@@ -95,7 +101,9 @@ export class ItemsPage {
     });
   }
 
+  // The default format (Text) is already selected and its button cannot be clicked again, so nothing is clicked for it.
   async chooseFormat(format: string) {
+    if (format === form.defaults.Format) return;
     await step(this.page, `Choose the format "${format}"`, async () => {
       await loc(this.page, 'createForm.button', { name: format }).click();
     });
@@ -128,23 +136,44 @@ export class ItemsPage {
 
   // ---- B8.2: create a Static Secret and clean up. Writes ONLY objects whose name starts with the test prefix. ----
 
-  // Types the Name, chooses the Location and types the Value (Text format). The value field is masked in the picture.
-  async fillStaticSecret(name: string, location: string, value: string) {
-    const valueBox = loc(this.page, 'createForm.textbox', { name: 'Value' });
-    await step(this.page, 'Type the Name, choose the Location and type the Value (value hidden)', async () => {
+  // Types the fake data of one format (the format must already be chosen). Text types the shared fake value, JSON and
+  // Key/value use the "fill" of data/static-secret-form.json. Every typed box is masked in the picture.
+  async fillFormat(format: string) {
+    const { fill = { Value: created.value }, add } = formats[format];
+    const boxes = Object.keys(fill).map((name) => loc(this.page, 'createForm.textbox', { name }).first());
+    await step(this.page, `Type the data of the "${format}" format (values hidden)`, async () => {
+      for (const name of Object.keys(fill)) await loc(this.page, 'createForm.textbox', { name }).first().fill(fill[name]);
+      if (add) await loc(this.page, 'createForm.button', { name: add }).click();
+    }, boxes);
+  }
+
+  // Types the Name, chooses the Location and types the data of the format (chosen before with chooseFormat).
+  async fillStaticSecret(name: string, location: string, format = form.defaults.Format) {
+    await step(this.page, 'Type the Name and choose the Location', async () => {
       await loc(this.page, 'createForm.textbox', { name: 'Name' }).fill(name);
       await loc(this.page, 'createForm.combobox', { name: 'Location' }).click();
       await loc(this.page, 'createForm.option', { name: location }).click();
-      await valueBox.fill(value);
-    }, [valueBox]);
+    });
+    await this.fillFormat(format);
   }
 
-  // Fills the open create form and presses Finish.
-  async createStaticSecret(name: string, location: string, value: string) {
-    await this.fillStaticSecret(name, location, value);
+  async expectFinishEnabled() {
+    await step(this.page, 'Check Finish is enabled after the form is filled', async () => {
+      await expect(loc(this.page, 'createForm.button', { name: 'Finish' })).toBeEnabled();
+    });
+  }
+
+  // Finish is the real create button: there is no separate Save and no wizard step; the item page opens.
+  async clickFinish() {
     await step(this.page, 'Click Finish: the secret is created and its page opens', async () => {
       await loc(this.page, 'createForm.button', { name: 'Finish' }).click();
     });
+  }
+
+  // Fills the open create form (format already chosen) and presses Finish.
+  async createStaticSecret(name: string, location: string, format = form.defaults.Format) {
+    await this.fillStaticSecret(name, location, format);
+    await this.clickFinish();
   }
 
   // Negative case: the form shows the message and Finish is disabled, so nothing can be sent.
@@ -155,10 +184,11 @@ export class ItemsPage {
     });
   }
 
-  // The whole create flow of B8.2 (shared by every test that needs a fresh secret): form, fill, Finish, item page.
-  async createAndShowStaticSecret(name: string, location: string, value: string) {
+  // The whole create flow (shared by every test that needs a fresh secret): form, format, fill, Finish, item page.
+  async createAndShowStaticSecret(name: string, location: string, format = form.defaults.Format) {
     await this.openStaticSecretForm();
-    await this.createStaticSecret(name, location, value);
+    await this.chooseFormat(format);
+    await this.createStaticSecret(name, location, format);
     await this.expectItemPageShown(name);
   }
 

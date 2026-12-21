@@ -5,33 +5,12 @@ import { cliReady, MASK, runCli } from '../utils/cli';
 import { TEST_FOLDER } from '../utils/test-folder';
 import { expect, test } from './fixtures';
 
-// Folder of the test objects (utils/test-folder.ts). The Items row shows it without the trailing slash.
+// Folder of the test objects (utils/test-folder.ts).
 const location = TEST_FOLDER;
-const locationShown = location.replace(/\/$/, '');
 
-// Area: Items, creating a Static Secret (B8.2, tests idea 3.1). WRITES, with the user's approval, ONLY an object this
-// test creates itself (name PlaywrightSecret_<timestamp>) and the fixture "registerSecretCleanup" deletes it afterwards, also after a failure.
-// The restricted user must not create (skipped here, the refusal is tested in B8.4). The second check outside the UI is B8.3.
-
-test('B8.2-1 Items: create a Static Secret and find it by name', async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
-  await describeTest({
-    ids: ['B8.2-1'],
-    description: 'The builder user creates a Static Secret (Text format, fake value) through New > Static Secret under the candidate folder, then finds it with Filter by name. The secret is deleted afterwards.',
-    area: 'Items',
-    kind: 'Functional',
-    story: 'Create Static Secret',
-    user: account.userName,
-  });
-  expectedResult('B8.2-1', account.userName);
-
-  registerSecretCleanup(); // before anything is created
-  await itemsPage.createAndShowStaticSecret(secretName, location, created.value);
-
-  await itemsPage.open();
-  await itemsPage.filterByName(secretName);
-  await itemsPage.expectRowShown(secretName);
-  await itemsPage.expectRowLocation(secretName, locationShown);
-});
+// Area: Items, creating a Static Secret (the UI create is B8.1-1). B8.3-1 writes ONLY an object it creates itself (name
+// PlaywrightSecret_<timestamp>); the fixture "registerSecretCleanup" deletes it afterwards, also after a failure.
+// The restricted user must not create (skipped for B8.3-1, the refusal is tested in B8.4).
 
 // B8.3: the same secret seen WITHOUT the UI. CLI "get-secret-value" with the builder profile; the value is compared in code
 // and never printed: the report shows the command and MASKED expected/actual. Skipped when the CLI or the profile is missing.
@@ -48,7 +27,7 @@ test('B8.3-1 Items: the created Static Secret has the typed value in the CLI', a
   test.skip(!cliReady(created.cliProfile), 'the Akeyless CLI or its profile is missing (run scripts/install-akeyless-cli.sh)');
 
   registerSecretCleanup();
-  await itemsPage.createAndShowStaticSecret(secretName, location, created.value);
+  await itemsPage.createAndShowStaticSecret(secretName, location);
 
   await test.step(`CLI: akeyless get-secret-value --name ${location}${secretName} --profile ${created.cliProfile}`, async () => {
     const r = runCli(['get-secret-value', '--name', location + secretName], created.cliProfile);
@@ -61,7 +40,7 @@ test('B8.3-1 Items: the created Static Secret has the typed value in the CLI', a
 });
 
 // B8.4: the restricted (read-only) user cannot create. The form itself refuses: after name, folder and value are typed it shows
-// a "not authorized" message and Finish stays disabled, so no request is sent. The builder user is skipped (B8.2 covers it).
+// a "not authorized" message and Finish stays disabled, so no request is sent. The builder user is skipped (B8.1-1 covers it).
 test('B8.4-1 Items: the restricted user cannot create a Static Secret', async ({ loggedIn, itemsPage, account, secretName }) => {
   await describeTest({
     ids: ['B8.4-1'],
@@ -74,7 +53,7 @@ test('B8.4-1 Items: the restricted user cannot create a Static Secret', async ({
   expectedResult('B8.4-1', account.userName);
 
   await itemsPage.openStaticSecretForm();
-  await itemsPage.fillStaticSecret(secretName, location, created.value);
+  await itemsPage.fillStaticSecret(secretName, location);
   await itemsPage.expectCreateRefused(created.deniedMessage);
   await itemsPage.open();
   await itemsPage.filterByName(secretName);

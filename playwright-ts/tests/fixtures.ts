@@ -45,9 +45,10 @@ export const test = base.extend<{
   },
 
   // Starting point of the page tests: the project's user is logged in (like a pytest fixture that logs in first).
-  // Typed values are masked in the pictures by the page functions. No saved state, see playwright.config.ts.
+  // The browser already holds the login saved once by the setup project (auth/<user>.json), so only the home page is opened.
+  // If the console shows the login screen anyway (the saved session was rejected), it logs in once by typing, as before.
   loggedIn: async ({ loginPage, account }, use) => {
-    await loginPage.loginAs(account);
+    await loginPage.openHomeWithSavedLogin(account);
     await use();
   },
 
