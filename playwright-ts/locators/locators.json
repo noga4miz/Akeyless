@@ -112,5 +112,41 @@
       "name": "{status}",
       "exact": true
     }
+  },
+  "createForm": {
+    "title": {
+      "by": "role",
+      "role": "heading",
+      "name": "Create Static Secret"
+    },
+    "textbox": {
+      "by": "role",
+      "role": "textbox",
+      "name": "{name}",
+      "exact": true
+    },
+    "combobox": {
+      "by": "role",
+      "role": "combobox",
+      "name": "{name}",
+      "exact": true
+    },
+    "button": {
+      "by": "role",
+      "role": "button",
+      "name": "{name}",
+      "exact": true
+    },
+    "checkbox": {
+      "by": "role",
+      "role": "checkbox",
+      "name": "{name}",
+      "exact": true
+    },
+    "text": {
+      "by": "text",
+      "text": "{name}",
+      "exact": true
+    }
   }
 }

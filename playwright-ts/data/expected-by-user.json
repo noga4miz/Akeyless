@@ -48,5 +48,37 @@
     "builder": {
       "result": "pass"
     }
+  },
+  "B8.1-1": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.1-2": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.1-3": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
+  },
+  "B8.1-4": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
+    }
   }
 }
