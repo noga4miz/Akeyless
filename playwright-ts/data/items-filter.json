@@ -1,0 +1,5 @@
+{
+  "_comment": "Items filter cases (B22-3.3). MySecret is a static secret both users can see (observed); the second text matches nothing.",
+  "hit": { "text": "MySecret", "row": "MySecret" },
+  "none": { "text": "zzz-no-such-item" }
+}

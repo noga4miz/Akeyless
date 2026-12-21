@@ -1,0 +1,5 @@
+{
+  "_comment": "The lab Gateway as the Gateways page shows it (observed: name = INITIAL_DISPLAY_NAME of docker/docker-compose.yml, exactly one row Healthy; older registrations with the same name are Inactive).",
+  "name": "akeyless-lab-gateway",
+  "status": "Healthy"
+}

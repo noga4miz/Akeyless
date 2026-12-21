@@ -24,6 +24,11 @@
       "by": "text",
       "text": "{text}",
       "exact": true
+    },
+    "required": {
+      "by": "text",
+      "text": "The {field} field is required.",
+      "exact": true
     }
   },
   "nav": {
@@ -31,6 +36,12 @@
       "by": "role",
       "role": "link",
       "name": "Items",
+      "exact": true
+    },
+    "link": {
+      "by": "role",
+      "role": "link",
+      "name": "{name}",
       "exact": true
     }
   },
@@ -46,6 +57,59 @@
     "signOut": {
       "by": "text",
       "text": "Sign Out",
+      "exact": true
+    }
+  },
+  "page": {
+    "main": {
+      "by": "role",
+      "role": "main"
+    },
+    "title": {
+      "by": "text",
+      "text": "{title}",
+      "exact": true
+    }
+  },
+  "items": {
+    "filter": {
+      "by": "role",
+      "role": "textbox",
+      "name": "Filter by name"
+    },
+    "newButton": {
+      "by": "role",
+      "role": "button",
+      "name": "New",
+      "exact": true
+    },
+    "row": {
+      "by": "role",
+      "role": "row",
+      "name": "{name}"
+    },
+    "newType": {
+      "by": "role",
+      "role": "button",
+      "name": "{name}",
+      "exact": true
+    },
+    "empty": {
+      "by": "role",
+      "role": "heading",
+      "name": "No items to display"
+    }
+  },
+  "gateways": {
+    "row": {
+      "by": "role",
+      "role": "row",
+      "name": "{name}"
+    },
+    "status": {
+      "by": "role",
+      "role": "gridcell",
+      "name": "{status}",
       "exact": true
     }
   }

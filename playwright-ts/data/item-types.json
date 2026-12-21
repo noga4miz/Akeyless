@@ -1,0 +1,17 @@
+{
+  "_comment": "The 12 item types the Items > New menu offered (observed, gateway 5.9.0). B22-3.4 checks that every one is listed.",
+  "types": [
+    "Encryption Key",
+    "Static Secret",
+    "Password",
+    "File",
+    "Rotated Secret",
+    "Dynamic Secret",
+    "SSH Cert Issuer",
+    "PKI Cert Issuer",
+    "Tokenizer",
+    "Certificate",
+    "USC",
+    "OIDC App"
+  ]
+}
