@@ -10,6 +10,9 @@
 # The profile values are read from the environment, or else from the repo-root .env. They are never printed.
 # Needs a running shell with curl and sha256sum. No "set -x" here, on purpose (the key is on one command line).
 set -euo pipefail
+# On a fresh machine (no ~/.akeyless, like a CI runner) ANY CLI call starts an interactive first-use wizard that hangs or
+# aborts (seen on CI run 50763503231). This variable turns the wizard off for every call in this script.
+export AKEYLESS_CLI_NON_INTERACTIVE=true
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS="$ROOT/.tools"
 BIN="$TOOLS/bin/akeyless"
@@ -58,7 +61,7 @@ make_profile() {
   trap 'rm -f "$home_file"; trap - RETURN' RETURN
   mkdir -p "$TOOLS/profiles"; chmod 700 "$TOOLS/profiles"
   # The key is on this one command line (the CLI has no env var for it); output is dropped, it prints only a warning.
-  if ! AKEYLESS_CLI_NON_INTERACTIVE=true "$BIN" configure --access-id "$id" --access-key "$key" --profile "$name" \
+  if ! "$BIN" configure --access-id "$id" --access-key "$key" --profile "$name" \
         </dev/null >/dev/null 2>&1; then
     echo "FAIL: akeyless configure for profile $name"; return 1
   fi
