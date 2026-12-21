@@ -6,7 +6,7 @@
 # Status functions: inside a composite the implicit success() may not behave as in the job (TODO: verify), so every inner
 #   step has an explicit `!cancelled() && ...` condition, independent of earlier failures, and
 #   - "run also after a failed test" and "not when cancelled" are decided in ci.yml (the `if:` of the step that calls this action);
-#   - "only on failure" is decided here from the input job-status (ci.yml passes ${{ job.status }}).
+#   - "only on failure" is decided here from the input job-status (ci.yml passes job.status).
 # The secrets context does not exist here, so the caller passes the five secret values as inputs (used only by the scan).
 # All logic stays in scripts/. All artifacts are kept 7 days (raw results 1 day). The repo is PUBLIC: TODO: verify who can download artifacts.
 name: evidence
@@ -17,7 +17,7 @@ inputs:
     description: 'results = test results, logs = lab logs'
     required: true
   job-status:
-    description: 'Pass ${{ job.status }}. Failure-only artifacts are uploaded when it is "failure".'
+    description: 'The caller passes the job status (job.status). Failure-only artifacts are uploaded when it is "failure".'
     required: true
   akeyless-access-id:
     required: true
