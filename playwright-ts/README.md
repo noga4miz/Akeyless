@@ -27,7 +27,8 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 npm ci
 npx playwright install chromium
 npx playwright test
-npm run test:headed   # see the browser
+npm run test:headed   # see the browser (default `npm test` is headless, as in CI)
+npm run test:fail-demo   # intentional failure: exits 1 and writes a trace.zip (see "Trace and the intentional failure")
 npm run report        # open the HTML report
 ```
 
@@ -52,3 +53,10 @@ docker compose --env-file ../.env --profile tests run --rm playwright
 - Every test of the `negative` project saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
 - Video is off (screenshots take less space).
 - The per-user tests have automatic trace, screenshot and video off, because they type the Access Key; they take masked step pictures with `evidence()` (`utils/evidence.ts`) instead.
+
+## Headed, headless, trace and parameters (B9)
+- `npm test` runs headless (also in CI). `npm run test:headed` shows the browser. WSL has no display, so headed was proven with `xvfb-run -a npm run test:headed -- --project=negative` (4 passed). The user agent differs: `HeadlessChrome/161` headless, `Chrome/161` headed.
+- Trace and the intentional failure: trace was tried with `retain-on-failure` on the `*-pages` and `e2e` projects. After failing one test on purpose, the trace was searched for the real saved-session values (counts only): the pages project matched 8 of 24 patterns, e2e had 9 hits, and Authorization/cookie words appeared 188 / 865 times. Session data is in the trace, so trace stays OFF for every real-login project (reason in the comments of `playwright.config.ts`). Allure drops traces anyway.
+- `tests/diagnose-demo.spec.ts` (tag `@intentional-fail`, no login, no typing) is in project `diagnose-demo`, which exists only when `DIAGNOSE_DEMO=1`. Run `npm run test:fail-demo` on the host; it exits 1 and writes `trace.zip`. In the container, from `docker/`: `docker compose --env-file ../.env --profile tests run --rm -e PW_ARGS="--project=diagnose-demo" -e DIAGNOSE_DEMO=1 playwright`. A plain `playwright test --list` shows 0 diagnose tests; CI is unchanged.
+- Parameters: `AKEYLESS_TEST_FOLDER` (existing) and the new `AKEYLESS_TEST_PREFIX` (default `PlaywrightSecret_`, read as `TEST_PREFIX` in `utils/test-folder.ts`; `{prefix}` placeholder in `data/cli-commands.json`).
+- Known open item: the default folder in `data/static-secret-create.json` contains a personal user name (not fixed).
