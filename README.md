@@ -144,6 +144,8 @@ No file in `docs/evidence/` contains a key or a secret value. Console screens we
 
 One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (triggers, permissions, concurrency, and the calls); each topic lives in its own file. The runner (a GitHub-hosted Ubuntu VM) builds the whole lab itself: it does not use anything from a laptop. Nothing is tested against console.akeyless.io.
 
+**Docs-only auto-merge:** `.github/workflows/docs-automerge.yml` merges a pull request by itself when `scripts/ci-scope.sh` says `none` (only documentation changed), the PR comes from this repository, is not a draft, is not a `demo` branch and has no label `no-automerge`; lint must be green first. Everything else (code, tests, workflows, mixed) needs a human. A push to main that only changes docs does not run CI. If the organization blocks the merge call: Settings > Actions > General > Workflow permissions > Read and write permissions.
+
 | File | Role |
 |---|---|
 | `.github/workflows/ci.yml` | Short main: triggers, `permissions`, concurrency; calls the two actions below on one runner, a plain step "Fail when tests failed" (reads the output `failed`), and job `allure`. |
