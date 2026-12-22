@@ -121,5 +121,12 @@ export default defineConfig({
           use: { trace: 'on' as const, screenshot: 'on' as const },
         }]
       : []),
+    // B29: direct REST API tests. No browser, no login: the tests use Playwright's "request" fixture (utils/akeyless-api.ts).
+    //   npx playwright test --project=api
+    {
+      name: 'api',
+      testMatch: /tests\/api\/.*\.spec\.ts/,
+      use: { screenshot: 'off' as const, trace: 'off' as const },
+    },
   ],
 });

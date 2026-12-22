@@ -1,7 +1,7 @@
 # Test catalog
 
 GENERATED FILE, do not edit by hand. Regenerate with `npm run catalog` (in `playwright-ts/`); source: `playwright-ts/scripts/gen-test-catalog.mjs`.
-It lists every test Playwright knows (`playwright test --list`): 32 rows (a data-driven test is one row per data row). The login setup is not listed.
+It lists every test Playwright knows (`playwright test --list`): 33 rows (a data-driven test is one row per data row). The login setup is not listed.
 
 Title format: `<ID> <Area>: <what is checked>`. Users: `restricted` = the read-only reader key, `builder` = the key that may create and delete.
 "GATE-CLI" is a gate: the E2E tests start only if this one CLI login test passes.
@@ -23,7 +23,7 @@ Title format: `<ID> <Area>: <what is checked>`. Users: `restricted` = the read-o
 | B8-1.1, B8-1.5 | Login: sign in, the session survives a page reload, Sign Out ends it | `tests/login.spec.ts` | restricted, builder |
 | E2E-3.1 | Identity: the Access ID shown in the console, the CLI and .env is the same | `tests/e2e-identity.spec.ts` | restricted, builder |
 | E2E-3.2 | Identity: the Account ID shown in the console and by the CLI is the same | `tests/e2e-identity.spec.ts` | restricted, builder |
-| E2E-1 | Static Secret (builder): create in the console, check in console and CLI, delete, check it is gone | `tests/e2e.spec.ts` | builder |
+| E2E-1 | Static Secret (builder): create in the console, check in console, CLI and API, delete, check it is gone | `tests/e2e.spec.ts` | builder |
 | GATE-CLI | CLI gate: the builder profile can log in (E2E tests start only if this passes) | `tests/cli-canary.spec.ts` | builder |
 | B8-1.2 | Login: a wrong key is refused | `tests/login-negative.spec.ts` | none (no login) |
 | B8-1.3 | Login: Sign in with empty fields is refused | `tests/login-negative.spec.ts` | none (no login) |
@@ -40,3 +40,4 @@ Title format: `<ID> <Area>: <what is checked>`. Users: `restricted` = the read-o
 | B19.6-1 | CLI Permissions: the reader cannot create a Static Secret (401 UnauthorizedAccess) | `tests/cli/permissions.spec.ts` | restricted |
 | B19.6-2 | CLI Permissions: the reader cannot delete an item (401 UnauthorizedAccess) | `tests/cli/permissions.spec.ts` | restricted |
 | B19.7-1 | CLI Items: the builder creates, reads and deletes a Static Secret | `tests/cli/secret-lifecycle.spec.ts` | builder |
+| API-1 | REST API (reader): log in with the key, read the lab secret metadata, reject a fake token, report a missing item | `tests/api/api-secret.spec.ts` | api |
