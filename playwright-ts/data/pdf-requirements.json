@@ -1,0 +1,8 @@
+{
+  "_comment": "ONE place that says which tests implement a line of the assignment PDF (key = test ID, value = the PDF line). Any test ID not listed here is shown as 'Added by us'. Strict: only tests that directly do what a PDF line asks.",
+  "E2E-1": "Task 5b-5d: create a static secret in the console UI with a unique name, assert it in UI + CLI/API, clean up (MANDATORY)",
+  "B8-1.1": "Task 5a: authenticate to the console with an API key",
+  "B8-1.5": "Task 5a: authenticate to the console with an API key (session and sign out)",
+  "B19.3-3": "Task 2: access role with Read + List only on MySecret",
+  "B19.4-1": "Task 2: fetch the static secret MySecret with the CLI using the API key"
+}
