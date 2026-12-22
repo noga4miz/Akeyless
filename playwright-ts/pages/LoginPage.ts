@@ -1,4 +1,3 @@
-// DEMO (will be dropped): comment-only change to show scope=smoke.
 import { expect, Page } from '@playwright/test';
 import { loc } from '../utils/locators';
 import { step } from '../utils/steps';

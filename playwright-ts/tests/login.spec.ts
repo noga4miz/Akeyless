@@ -1,3 +1,4 @@
+// DEMO (will be dropped): comment-only change to show scope=all.
 import { describeTest } from '../utils/allure-meta';
 import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
