@@ -86,7 +86,7 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 | Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. CI fetch not done (B11) | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
 | Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
 | Task 5: create a static secret, assert, second check (CLI), cleanup | NOT done (B8) | planned: `docs/test-catalog.md` section "Tests to add" |
-| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | headed/headless scripts exist; trace on failure and parameters not done (B9) | |
+| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | done locally (B9, branch `akeyless/B9-trace-intentional-fail`, PR pending): `npm test` headless, `npm run test:headed` headed; trace stays OFF for real-login projects on purpose (session data found in a test trace); trace is shown by the intentional failure `npm run test:fail-demo`; secret name prefix is a parameter (`AKEYLESS_TEST_PREFIX`) | `playwright-ts/README.md`, journal B9 |
 | CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the per-run report on `gh-pages` (run 50757512328) is green; the Dynamic Secret fetch step in CI (B11) is not done | section "CI" |
 | Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
 

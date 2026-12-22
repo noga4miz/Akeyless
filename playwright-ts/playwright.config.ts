@@ -57,7 +57,9 @@ export default defineConfig({
     })),
     // 2. "<user>-pages": page tests (navigation, items, gateway). They wait for the setup, load the saved login and open the
     //    console already logged in (the fixture "loggedIn"). No key is typed, so the automatic screenshot is ON.
-    //    Trace stays off.
+    //    Trace stays off: B9 check (a deliberately failing test with trace on) found values of the saved login (a 35-character
+    //    localStorage value, the origin and short ids) and many Authorization/Cookie headers inside trace.zip, so a failure trace
+    //    could leak a session. Use the screenshot and error-context for these tests; the trace demo is the "diagnose-demo" project.
     ...userNames().map((name) => ({
       name: `${name}-pages`,
       ...(pagesScope[name] ?? defaultScope),
@@ -84,6 +86,7 @@ export default defineConfig({
       use: { userName: name, screenshot: 'off' as const, trace: 'off' as const, video: 'off' as const, storageState: `auth/${name}.json` },
     })),
     // E2E: the whole create -> verify (UI + CLI) -> delete flow, builder only. Same login chain as "-pages".
+    // Trace stays off for the same reason as "-pages" (B9 check: the e2e trace also held saved-login values).
     //   npx playwright test --project=e2e
     {
       name: 'e2e',
@@ -109,5 +112,14 @@ export default defineConfig({
       testMatch: /tests\/cli\/.*\.spec\.ts/,
       use: { screenshot: 'off' as const, trace: 'off' as const },
     },
+    // B9: deliberately failing demo (trace + screenshot). Exists ONLY when DIAGNOSE_DEMO=1, so a normal run and --list never see it.
+    //   npm run test:fail-demo   (exits non-zero on purpose). No login, no typing: nothing secret in the trace.
+    ...(process.env.DIAGNOSE_DEMO === '1'
+      ? [{
+          name: 'diagnose-demo',
+          testMatch: /tests\/diagnose-demo\.spec\.ts/,
+          use: { trace: 'on' as const, screenshot: 'on' as const },
+        }]
+      : []),
   ],
 });

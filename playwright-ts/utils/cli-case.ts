@@ -2,10 +2,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { expect } from '@playwright/test';
 import { describeTest } from './allure-meta';
 import { parseJson, runCliStep } from './cli';
-import { TEST_FOLDER } from './test-folder';
+import { TEST_FOLDER, TEST_PREFIX } from './test-folder';
 
 // One CLI test case = one row of data/cli-commands.json. This is the ONE place that runs a row (like a parametrized pytest body):
-// the spec files only loop over their rows. Placeholders in "args": {folder} = the test folder, {ts} = a number unique per test run.
+// the spec files only loop over their rows. Placeholders in "args": {folder} = the test folder, {prefix} = the test name prefix, {ts} = a number unique per test run.
 export type CliCase = {
   id: string;
   title: string;
@@ -21,7 +21,7 @@ export type CliCase = {
   valueLength?: number; // get-secret-value: the value must have exactly this many characters
 };
 
-const fill = (text: string, ts: number) => text.replaceAll('{folder}', TEST_FOLDER).replaceAll('{ts}', String(ts));
+const fill = (text: string, ts: number) => text.replaceAll('{folder}', TEST_FOLDER).replaceAll('{prefix}', TEST_PREFIX).replaceAll('{ts}', String(ts));
 
 // The expected result in words, for the report.
 const expectedText = (c: CliCase, ts: number) => [
