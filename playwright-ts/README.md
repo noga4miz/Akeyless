@@ -12,15 +12,15 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 | `pages/LoginPage.ts` | Page object for the login page |
 | `locators/locators.json` | All locators in one file |
 | `utils/locators.ts` | `loc()` helper that reads the locators |
-| `tests/login.spec.ts` | Functional, once per user (project `restricted`, `builder`): B8-1.1 + B8-1.5 login, session persists, Sign Out (one login-flow test) |
-| `tests/login-negative.spec.ts` | Negative, once (project `negative`): B8-1.2 wrong key, B8-1.3 empty fields, B8-1.4 protected page without a session |
-| `tests/e2e.spec.ts` | E2E, builder only (project `e2e`, depends on `builder-setup`): E2E-1 create a Static Secret in the console, verify in UI and CLI, delete, verify gone. Run: `npx playwright test --project=e2e` |
-| `tests/e2e-identity.spec.ts` | E2E, read only, per user (projects `restricted-identity`, `builder-identity`): E2E-3.1 Access ID in the avatar menu == Sub Claims == CLI `describe-sub-claims` == `.env`; E2E-3.2 Account ID on the Account Info page == CLI `get-account-settings`. CLI profile per user: `data/identity.json`. Automatic screenshot/trace/video are off (private values); masked step pictures only. Run: `npx playwright test --project=restricted-identity --project=builder-identity` |
-| `tests/navigation.spec.ts` | Per user (projects `restricted-pages`, `builder-pages`): B20-2.1 side-menu links, data-driven from `data/navigation.json` |
-| `tests/items.spec.ts` | Per user: B22-3.3 Filter by name, B22-3.4 New menu lists the 12 item types (read only) |
-| `tests/gateways.spec.ts` | Per user: B21-4.1 the lab gateway is Healthy (the reader key sees it only as Inactive: expected `denied`) |
+| `tests/login.spec.ts` | Functional, once per user (project `restricted`, `builder`): B8-1.1, B8-1.5 Login: sign in, the session survives a page reload, Sign Out ends it (one login-flow test) |
+| `tests/login-negative.spec.ts` | Negative, once (project `negative`): B8-1.2 a wrong key is refused, B8-1.3 empty fields are refused, B8-1.4 a protected page without a session shows the login page |
+| `tests/e2e.spec.ts` | E2E, builder only (project `e2e`, depends on `builder-setup`): E2E-1 Static Secret (builder): create in the console, check in console and CLI, delete, check it is gone. Run: `npx playwright test --project=e2e` |
+| `tests/e2e-identity.spec.ts` | E2E, read only, per user (projects `restricted-identity`, `builder-identity`): E2E-3.1 the Access ID shown in the console, the CLI and `.env` is the same; E2E-3.2 the Account ID shown in the console and by the CLI is the same. CLI profile per user: `data/identity.json`. Automatic screenshot/trace/video are off (private values); masked step pictures only. Run: `npx playwright test --project=restricted-identity --project=builder-identity` |
+| `tests/navigation.spec.ts` | Per user (projects `restricted-pages`, `builder-pages`): B20-2.1 the side-menu links open their pages, data-driven from `data/navigation.json` |
+| `tests/items.spec.ts` | Per user: B22-3.3 Filter by name keeps only the matching rows, B22-3.4 the New menu lists all item types (read only) |
+| `tests/gateways.spec.ts` | Per user: B21-4.1 the lab gateway row is Healthy for the builder and only Inactive for the reader (`status` and `statusForReader` in `data/gateway.json`; why the reader sees Inactive: TODO: verify) |
 | `data/protected-urls.json` | URLs opened without a session (B8-1.4) |
-| Test ids | Ids like B20-2.1 come from the tests ideas list (`docs-he/tests-ideas`): task id, then idea number |
+| Test ids and titles | Ids like B20-2.1 come from the tests ideas list: task id, then idea number. Title format: `<ID> <Area>: <what is checked>`. The full, generated list of tests is `../docs/test-catalog.md` (regenerate with `npm run catalog`); it is not copied here |
 | `docs/ui-map.md` (in `playwright-ts/`) | Map of the console UI (pages, locators, notes) |
 
 ## Run on the host
@@ -41,6 +41,7 @@ docker compose --env-file ../.env --profile tests run --rm playwright
 
 ## Environment variables
 - `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (user `restricted`) and `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (user `builder`): from the repo-root `.env` (git-ignored). The names come from `../data/akeyless-users.json`. Never commit or print them.
+- `AKEYLESS_TEST_FOLDER` (required, no default): the Akeyless folder of ALL test objects, for example `/Some/Folder`; read by `utils/test-folder.ts`; in CI it is the GitHub Variable of the same name. Tests fail with a clear message when it is unset.
 - `BASE_URL`: default `http://127.0.0.1:8000`; in the container `http://gateway:8000`.
 
 ## Auth notes and limits

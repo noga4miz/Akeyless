@@ -7,7 +7,7 @@ import { test } from './fixtures';
 // Area: Items (tests ideas, section 3), FUNCTIONAL, once per user. READ ONLY: no item is created, changed or deleted.
 // Creating a Static Secret (3.1, 3.5, 3.6) is a separate task and is not part of this file.
 
-test('B22-3.3 Items: Filter by name keeps the matching rows', async ({ loggedIn, itemsPage, account }) => {
+test('B22-3.3 Items: Filter by name keeps only the matching rows', async ({ loggedIn, itemsPage, account }) => {
   await describeTest({
     ids: ['B22-3.3'],
     description: 'Typing in "Filter by name" keeps the matching row; a text that matches nothing shows "No items to display".',

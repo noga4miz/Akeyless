@@ -17,7 +17,7 @@ async function expectSameMasked(message: string, same: boolean) {
   expect(same, message).toBe(true);
 }
 
-test('E2E-3.1 Identity: Access ID in the avatar menu == Sub Claims == CLI describe-sub-claims == .env', async ({ loggedIn, consolePage, userName }) => {
+test('E2E-3.1 Identity: the Access ID shown in the console, the CLI and .env is the same', async ({ loggedIn, consolePage, userName }) => {
   const profile = profileOf(userName);
   await describeTest({
     ids: ['E2E-3.1'],
@@ -51,7 +51,7 @@ test('E2E-3.1 Identity: Access ID in the avatar menu == Sub Claims == CLI descri
   await expectSameMasked('the CLI Access ID equals the one in the console and in .env', cliAccessId === menuAccessId && menuAccessId === envAccessId);
 });
 
-test('E2E-3.2 Identity: Account ID on the Account Info page == CLI get-account-settings', async ({ loggedIn, consolePage, userName }) => {
+test('E2E-3.2 Identity: the Account ID shown in the console and by the CLI is the same', async ({ loggedIn, consolePage, userName }) => {
   const profile = profileOf(userName);
   await describeTest({
     ids: ['E2E-3.2'],

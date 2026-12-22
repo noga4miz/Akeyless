@@ -12,7 +12,7 @@ const location = TEST_FOLDER;
 
 // B8.4: the restricted (read-only) user cannot create. The form itself refuses: after name, folder and value are typed it shows
 // a "not authorized" message and Finish stays disabled, so no request is sent. The builder user is skipped (B8.1-1 covers it).
-test('B8.4-1 Items: the restricted user cannot create a Static Secret', async ({ loggedIn, itemsPage, account, secretName }) => {
+test('B8.4-1 Items: the restricted (reader) user cannot create a Static Secret', async ({ loggedIn, itemsPage, account, secretName }) => {
   await describeTest({
     ids: ['B8.4-1'],
     description: 'The restricted (read-only) user fills the Create Static Secret form (name, candidate folder, fake value): the form shows "You are not authorized to create Items at this location", Finish stays disabled, and no item with that name exists afterwards.',

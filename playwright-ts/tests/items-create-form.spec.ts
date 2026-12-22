@@ -16,7 +16,7 @@ function meta(id: string, description: string, story: string, user: string) {
 // One test per format (like @pytest.mark.parametrize): the logic is written once, the expectations are in the JSON.
 // The restricted user is skipped by expectedResult (it must not create, the refusal is B8.4).
 for (const [format, expected] of Object.entries(form.formats)) {
-  test(`B8.1-1 Create form: fill the "${format}" format, press Finish, the secret exists`, async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
+  test(`B8.1-1 Items create form: fill the "${format}" format, press Finish, the secret is created (builder)`, async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
     await meta('B8.1-1', `The create form shows its fields, labels and the "${format}" format controls. With fake data (Name, Location, ${format} data) Finish is enabled; pressing Finish really creates the secret (there is no separate Save step), its page opens. (The list row, location, CLI value and delete are checked once in E2E-1.) The secret is deleted afterwards.`, 'Create form and Finish', account.userName);
     expectedResult('B8.1-1', account.userName);
 
@@ -36,7 +36,7 @@ for (const [format, expected] of Object.entries(form.formats)) {
   });
 }
 
-test('B8.1-2 Create form: required fields, defaults and a disabled Finish', async ({ loggedIn, itemsPage, account }) => {
+test('B8.1-2 Items create form: required fields, defaults, Finish disabled while empty', async ({ loggedIn, itemsPage, account }) => {
   await meta('B8.1-2', 'READ-ONLY BY DESIGN: Name and Value are marked required, Maximum Versions is prefilled, and Finish stays disabled while the form is empty (so an empty submit is not possible). Nothing is created.', 'Create form validation', account.userName);
   expectedResult('B8.1-2', account.userName);
 
@@ -47,7 +47,7 @@ test('B8.1-2 Create form: required fields, defaults and a disabled Finish', asyn
   await itemsPage.expectFinishDisabledAndCancelEnabled();
 });
 
-test('B8.1-4 Create form: Cancel discards the typed data and nothing is created', async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
+test('B8.1-4 Items create form: Cancel discards the typed data, nothing is created', async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
   await meta('B8.1-4', 'After Name, Location and Value are typed, Cancel closes the create form, shows the Items list, and no item with that name exists. (The cleanup is armed only as a safety net.)', 'Create form cancel', account.userName);
   expectedResult('B8.1-4', account.userName);
 
