@@ -1,0 +1,74 @@
+# Auto-merge of DOCS-ONLY pull requests (Jenkins analogy: a small job that merges a change without human review
+# when the change cannot affect the product).
+#
+# What it does: on every pull request to main it asks scripts/ci-scope.sh (the same rules CI uses to choose the tests)
+# what the PR changed. Only if the answer is exactly `none` (documentation only) it runs `gh pr merge --merge`.
+# Code, tests, workflows, mixed PRs -> smoke/all -> NO merge: a human merges those after the green CI run.
+# A push to main that only touches docs does not run CI (paths-ignore in ci.yml), so nothing else follows.
+#
+# Guards (all must hold, otherwise the job is skipped):
+#  - the PR comes from THIS repository (head.repo == repo): fork PRs never get a write token here;
+#  - the PR is not a draft;
+#  - the branch name does not start with `demo` or `akeyless/DEMO` (demo branches are for showing the pipeline);
+#  - the PR has no label `no-automerge` (manual stop button).
+# Safety: trigger is `pull_request` (NEVER pull_request_target). The scope script is taken from the BASE commit,
+# so a PR cannot change the rule it is judged by. Lint (lint.yml) must be green first (`needs: lint`).
+#
+# ONE CLICK if the organization policy blocks the merge call (error "Resource not accessible by integration"):
+#   Settings > Actions > General > Workflow permissions > "Read and write permissions" > Save.
+# No other repository setting is changed.
+name: Docs auto-merge
+
+on:
+  pull_request:
+    branches: [main]
+
+# Least privilege: write only what the merge call needs (the lint job asks for read only).
+permissions:
+  contents: write
+  pull-requests: write
+
+# One run per PR; a newer push replaces the older run.
+concurrency:
+  group: docs-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Same static checks as ci.yml (own file lint.yml), reused through a workflow call. Same guards as the merge job.
+  lint:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && !github.event.pull_request.draft
+      && !startsWith(github.head_ref, 'demo')
+      && !startsWith(github.head_ref, 'akeyless/DEMO')
+      && !contains(github.event.pull_request.labels.*.name, 'no-automerge')
+    uses: ./.github/workflows/lint.yml
+    permissions:
+      contents: read
+
+  merge:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The BASE commit (target branch), not the PR code: the PR cannot edit the rules it is judged by.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+      # Decide with the same script as CI; merge only on the exact word `none`.
+      - name: Merge when docs only
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scope="$(./scripts/ci-scope.sh)"      # prints all | smoke | none (reason goes to the log)
+          echo "scope=${scope}"
+          if [ "${scope}" = "none" ]; then
+            echo "Docs-only PR from this repo: merging #${PR_NUMBER}"
+            gh pr merge "${PR_NUMBER}" --merge --repo "${GITHUB_REPOSITORY}"
+          else
+            echo "Not docs-only (scope=${scope}): NOT merging, a human decides."
+          fi

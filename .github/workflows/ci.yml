@@ -22,6 +22,11 @@ on:
     branches: [main]
   push:
     branches: [main]
+    # A docs-only merge does not need a second full run on main. The docs rule lives in scripts/ci-scope.sh;
+    # this glob is a second, small copy of it ('docs/**' also matches docs/*.mjs and docs/*.json).
+    # Only push ignores paths: pull_request stays unfiltered, because a PR trigger that skips a docs-only PR
+    # would leave required checks pending forever; there a docs-only PR still runs with scope=none.
+    paths-ignore: ['**.md', 'docs/**']
 
 # The default token may only read the repo (least privilege).
 permissions:
@@ -39,7 +44,7 @@ jobs:
   lint:
     uses: ./.github/workflows/lint.yml
 
-  # Stage 1b: choose the test scope (all | login | none) from the changed files; rules in scripts/ci-scope.sh.
+  # Stage 1b: choose the test scope (all | smoke | none) from the changed files; rules in scripts/ci-scope.sh.
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -105,7 +110,7 @@ jobs:
         if: steps.env.outputs.ready == 'true'
         uses: ./.github/actions/tests
         with:
-          scope: ${{ needs.scope.outputs.scope }}   # all = every UI test, login = login smoke only
+          scope: ${{ needs.scope.outputs.scope }}   # all = every UI test, smoke = tests tagged @smoke only
 
       # Red result: the tests action ends green by design; this plain step fails the job when checks/UI tests failed.
       # It runs before "down", so job.status is 'failure' there and the lab logs get uploaded.

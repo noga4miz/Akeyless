@@ -19,6 +19,7 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 | `tests/navigation.spec.ts` | Per user (projects `restricted-pages`, `builder-pages`): B20-2.1 the side-menu links open their pages, data-driven from `data/navigation.json` |
 | `tests/items.spec.ts` | Per user: B22-3.3 Filter by name keeps only the matching rows, B22-3.4 the New menu lists all item types (read only) |
 | `tests/gateways.spec.ts` | Per user: B21-4.1 the lab gateway row is Healthy for the builder and only Inactive for the reader (`status` and `statusForReader` in `data/gateway.json`; why the reader sees Inactive: TODO: verify) |
+| `tests/api/api-secret.spec.ts` | REST API, reader key, read only (project `api`, no browser, no login state): API-1 `/auth` returns a token, `/describe-item` of the lab secret returns its name (the value is never read), a fake token gives 401, a missing item gives 404 NotFound. Helper: `utils/akeyless-api.ts` (Playwright `request` fixture; base URL `https://api.akeyless.io`, env `AKEYLESS_API_URL` overrides it). It also gives the third check of E2E-1. Run: `npx playwright test --project=api` |
 | `data/protected-urls.json` | URLs opened without a session (B8-1.4) |
 | Test ids and titles | Ids like B20-2.1 come from the tests ideas list: task id, then idea number. Title format: `<ID> <Area>: <what is checked>`. The full, generated list of tests is `../docs/test-catalog.md` (regenerate with `npm run catalog`); it is not copied here |
 | `docs/ui-map.md` (in `playwright-ts/`) | Map of the console UI (pages, locators, notes) |
@@ -52,9 +53,11 @@ docker compose --env-file ../.env --profile tests run --rm playwright
 - Adding a test: add its id to `data/expected-by-user.json` for every user, call `expectedResult(id, account.userName)` and `describeTest(...)`. A permission check uses `denied`; a test that does not apply to a user is left out of that user's project in `playwright.config.ts` (`pagesScope`), never skipped. E2E projects wait for two gates: `builder-setup` (UI) and `cli-canary` (CLI); `globalSetup` fails the run when the CLI or a profile is missing.
 
 ## Screenshots (test evidence)
-- Every test of the `negative` project saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
+- The automatic screenshot is `on` by default (`playwright.config.ts`) and off in the projects that type or show a key (setup, login, identity, cli-canary, cli). For example every test of the `negative` project saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
 - Video is off (screenshots take less space).
 - The per-user tests have automatic trace, screenshot and video off, because they type the Access Key; they take masked step pictures with `evidence()` (`utils/evidence.ts`) instead.
+
+Rules: no test needs an admin key or user, and nothing is skipped to look green (a missing key or prerequisite fails with a clear message). The environment checks (pytest `../checks/`) are not part of this project: they run on the host or the CI runner, not in a container, on purpose.
 
 ## Where the tests connect
 One mapping, `data/connections.json` (shown in every Allure test as the parameter `connects to`):
@@ -63,7 +66,8 @@ One mapping, `data/connections.json` (shown in every Allure test as the paramete
 |---|---|---|
 | UI | `login`, `navigation`, `items*`, `gateways`, negative | the LOCAL Gateway console: host `http://127.0.0.1:8000`, container `http://gateway:8000` (`BASE_URL`) |
 | CLI | `tests/cli/*.spec.ts` | the Akeyless cloud API: the profiles in `.tools/profiles` have an empty `gateway_url`, so the CLI uses its default endpoint (TODO: verify the exact URL in the docs) |
-| E2E | `e2e.spec.ts`, `e2e-identity.spec.ts` | both: the UI part on the local Gateway console, the CLI part on the cloud API (same account) |
+| API | `tests/api/*.spec.ts` | the Akeyless cloud REST API (`https://api.akeyless.io`, env `AKEYLESS_API_URL` overrides) |
+| E2E | `e2e.spec.ts`, `e2e-identity.spec.ts` | both: the UI part on the local Gateway console, the CLI and API parts on the cloud API (same account) |
 
 ## Headed, headless, trace and parameters (B9)
 - `npm test` runs headless (also in CI). `npm run test:headed` shows the browser. WSL has no display, so headed was proven with `xvfb-run -a npm run test:headed -- --project=negative` (4 passed). The user agent differs: `HeadlessChrome/161` headless, `Chrome/161` headed.

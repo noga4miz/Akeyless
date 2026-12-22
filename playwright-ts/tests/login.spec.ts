@@ -12,7 +12,8 @@ import { test } from './fixtures';
 // would break other tests of the same user.
 // Automatic screenshot and trace are off for these projects (config): the test types the real key and the
 // avatar menu shows the Access ID. Only the masked pictures of the page functions are kept.
-test('B8-1.1, B8-1.5 Login: sign in, the session survives a page reload, Sign Out ends it', async ({ loginPage, consolePage, account }) => {
+// @smoke: the small CI run (scope smoke, scripts/ci-scope.sh) runs only the tests with this tag.
+test('B8-1.1, B8-1.5 Login: sign in, the session survives a page reload, Sign Out ends it', { tag: '@smoke' }, async ({ loginPage, consolePage, account }) => {
   await describeTest({
     ids: ['B8-1.1', 'B8-1.5'],
     description:
