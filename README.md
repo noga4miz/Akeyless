@@ -195,7 +195,7 @@ Honest status: verified are the three scopes above and that the auto-merge guard
 
 **Secrets and Variables** (names only; values are set in GitHub > Settings, never in the repo)
 - Secrets: `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (the UI tests), `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (the Gateway), `POSTGRES_PASSWORD`.
-- Variables: `POSTGRES_DB` (`labdb`), `POSTGRES_USER` (`labadmin`), `GATEWAY_TAG` (`5.9.0`; `latest` is refused), and `AKEYLESS_TEST_FOLDER` (required, no default: the folder of ALL test objects, UI and CLI; the env variable of the same name; `ci.yml` passes `vars.AKEYLESS_TEST_FOLDER` to the input `akeyless-test-folder` of `.github/actions/env/action.yml`, and `playwright-ts/utils/test-folder.ts` reads it; object names live in `data/lab-objects.json`). Optional: `CLUSTER_NAME` (default `ci-lab`). `AKEYLESS_ITEM_NAME` is no longer used (nothing under `.github/`, `scripts/`, `playwright-ts/`, `docker/` reads it).
+- Variables: `POSTGRES_DB` (`labdb`), `POSTGRES_USER` (`labadmin`), `GATEWAY_TAG` (`5.9.0`; `latest` is refused), and `AKEYLESS_TEST_FOLDER` (required, no default: the folder of ALL test objects, UI and CLI; the env variable of the same name; `ci.yml` passes `vars.AKEYLESS_TEST_FOLDER` to the input `akeyless-test-folder` of `.github/actions/env/action.yml`, and `playwright-ts/utils/test-folder.ts` reads it; object names live in `data/lab-objects.json`). Optional: `CLUSTER_NAME` (default `ci-lab`).
 - Screenshots of both tabs, names only: `docs/evidence/github-actions-secrets.png`, `docs/evidence/github-actions-variables.png`.
 
 **Where to see the results**
