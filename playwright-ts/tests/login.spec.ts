@@ -24,7 +24,7 @@ test('B8-1.1 + B8-1.5 login, session persists, Sign Out (login flow)', async ({ 
     user: account.userName,
     severity: 'critical',
   });
-  expectedResult('B8-1.1', account.userName); // 'pass' for every user today; skips the test if the map says 'skip'
+  expectedResult('B8-1.1', account.userName); // the map gives 'pass' or 'denied' for this user (there is no 'skip' value)
   expectedResult('B8-1.5', account.userName);
 
   await test.step('Login (B8-1.1)', async () => {

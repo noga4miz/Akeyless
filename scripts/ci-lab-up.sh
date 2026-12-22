@@ -9,7 +9,7 @@
 #   GATEWAY_CONSOLE_PORT  default 8000
 # Required only when .env does not exist (names only are ever printed, never values):
 #   AKEYLESS_ACCESS_ID AKEYLESS_ACCESS_KEY AKEYLESS_BUILDER_ACCESS_ID AKEYLESS_BUILDER_ACCESS_KEY
-#   POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER AKEYLESS_ITEM_NAME
+#   POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER AKEYLESS_TEST_FOLDER
 # Optional when writing .env: GATEWAY_TAG CLUSTER_NAME
 set -euo pipefail
 # shellcheck source=scripts/ci-lab-lib.sh
@@ -21,7 +21,7 @@ PORT="${GATEWAY_CONSOLE_PORT:-8000}"
 # Step 1: write .env from environment variables (only if it does not exist yet).
 write_env() {
   local required=(AKEYLESS_ACCESS_ID AKEYLESS_ACCESS_KEY AKEYLESS_BUILDER_ACCESS_ID AKEYLESS_BUILDER_ACCESS_KEY
-                  POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER AKEYLESS_ITEM_NAME)
+                  POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER AKEYLESS_TEST_FOLDER)
   local optional=(GATEWAY_TAG CLUSTER_NAME)
   local missing=() n
   for n in "${required[@]}"; do [[ -n "${!n:-}" ]] || missing+=("$n"); done

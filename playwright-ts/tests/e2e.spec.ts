@@ -1,6 +1,6 @@
 import created from '../data/static-secret-create.json';
 import { describeTest } from '../utils/allure-meta';
-import { cliReady, expectCliSecretGone, expectCliSecretValue } from '../utils/cli';
+import { expectCliSecretGone, expectCliSecretValue } from '../utils/cli';
 import { TEST_FOLDER, TEST_FOLDER_SHOWN } from '../utils/test-folder';
 import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
@@ -18,7 +18,6 @@ test('E2E-1 E2E: create a Static Secret in the console, verify in UI and CLI, de
     user: account.userName,
   });
   expectedResult('E2E-1', account.userName);
-  test.skip(!cliReady(created.cliProfile), 'the Akeyless CLI or its profile is missing (run scripts/install-akeyless-cli.sh)');
 
   // Safety net: deletes the secret in the teardown if a later step fails.
   registerSecretCleanup();

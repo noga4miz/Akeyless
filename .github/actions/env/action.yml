@@ -30,7 +30,8 @@ inputs:
     required: false
   gateway-tag:
     required: false
-  akeyless-item-name:
+  akeyless-test-folder:
+    description: Folder for objects the UI tests create (env AKEYLESS_TEST_FOLDER). Required for step up (enforced by the guard in ci-env-up.sh; step down does not pass it). Object names live in data/lab-objects.json.
     required: false
   cluster-name:
     description: Own gateway cluster name for CI (different from the local one). The default lives in ci.yml only.
@@ -73,7 +74,7 @@ runs:
         POSTGRES_DB: ${{ inputs.postgres-db }}
         POSTGRES_USER: ${{ inputs.postgres-user }}
         GATEWAY_TAG: ${{ inputs.gateway-tag }}
-        AKEYLESS_ITEM_NAME: ${{ inputs.akeyless-item-name }}
+        AKEYLESS_TEST_FOLDER: ${{ inputs.akeyless-test-folder }}
         CLUSTER_NAME: ${{ inputs.cluster-name }}
 
     # ---- step: down ----

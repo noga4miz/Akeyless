@@ -1,0 +1,6 @@
+{
+  "_comment": "E2E-3 (identity UI vs CLI). profiles = which CLI profile (.tools/profiles/<name>.toml, made by scripts/install-akeyless-cli.sh) belongs to which test user. claim = the sub claim that holds the Access ID. accountBoxes = textboxes of the Account Settings page, hidden in every picture (the first one is read). Names only, no real values.",
+  "profiles": { "restricted": "reader", "builder": "builder" },
+  "claim": "client_unique_id",
+  "accountBoxes": ["Account ID", "Company Name", "Account Alias", "Email Address"]
+}

@@ -52,6 +52,18 @@ def load_env():
     return env
 
 
+def lab_path(kind):
+    """Full path of a lab object: AKEYLESS_TEST_FOLDER + the name from data/lab-objects.json.
+
+    kind is a key of that file: "staticSecret" or "dynamicSecret". The folder is required (no default in git):
+    process env first, then the repo-root .env. Fails with a clear message when it is not set.
+    """
+    folder = os.environ.get("AKEYLESS_TEST_FOLDER") or load_env().get("AKEYLESS_TEST_FOLDER")
+    assert folder, "AKEYLESS_TEST_FOLDER is not set (process env or repo-root .env): set it to your Akeyless folder, see .env.example"
+    names = json.loads((ROOT / "data/lab-objects.json").read_text())
+    return folder.rstrip("/") + "/" + names[kind]   # one slash between folder and name, with or without a trailing one
+
+
 def secret_values():
     """Secret values from the process environment and the repo-root .env (kept in memory only), longest first."""
     pairs = {**load_env(), **os.environ}   # the real environment wins over the file

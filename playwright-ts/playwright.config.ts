@@ -7,6 +7,21 @@ import { userNames } from './utils/users';
 // Variables already set (container env, CI secrets) win over the file.
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
+// Which page specs each user runs (one map, no skips): a test that does not apply to a user is simply not part of its project.
+//  - restricted must not create items: it runs items-create (B8.4-1, the refusal) but not the B8.1-1 tests (they create, "grepInvert" drops them by title).
+//  - builder may create: it runs B8.1-1, not B8.4-1 (items-create).
+// A user not listed here gets the default (no create-related change).
+const PAGE_SPECS = 'navigation|items|items-create-form|gateways';
+const pagesScope: Record<string, { testMatch: RegExp; grepInvert?: RegExp }> = {
+  restricted: { testMatch: new RegExp(`tests/(${PAGE_SPECS}|items-create)\\.spec\\.ts`), grepInvert: /B8\.1-1/ },
+  builder: { testMatch: new RegExp(`tests/(${PAGE_SPECS})\\.spec\\.ts`) },
+};
+const defaultScope = { testMatch: new RegExp(`tests/(${PAGE_SPECS})\\.spec\\.ts`) };
+
+// Gate for every end-to-end project: one canary per side. UI = the builder login (project builder-setup), CLI = project cli-canary.
+// If a canary fails, the projects that depend on it do not run (Playwright reports them as "did not run"), so an E2E failure always means a real E2E problem.
+const E2E_GATE = ['builder-setup', 'cli-canary'];
+
 export default defineConfig({
   testDir: '.',
   // Once before all tests: links the CLI profiles into the CLI profile folder; its returned function removes them at the end.
@@ -45,7 +60,7 @@ export default defineConfig({
     //    Trace stays off.
     ...userNames().map((name) => ({
       name: `${name}-pages`,
-      testMatch: /tests\/(navigation|items|items-create-form|items-create|gateways)\.spec\.ts/,
+      ...(pagesScope[name] ?? defaultScope),
       dependencies: [`${name}-setup`],
       use: { userName: name, trace: 'off' as const, storageState: `auth/${name}.json` },
     })),
@@ -58,13 +73,29 @@ export default defineConfig({
       dependencies: [`${name}-pages`],
       use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
     })),
+    // 4. "<user>-identity": E2E-3 (identity shown in the console == identity reported by the CLI). Read only. The pictures show the
+    //    Access ID, Account ID and email (masked only in the step pictures), so the automatic screenshot, trace and video are OFF.
+    //    Same login chain as "-pages": waits for the setup and loads the saved login.
+    //   npx playwright test --project=restricted-identity --project=builder-identity
+    ...userNames().map((name) => ({
+      name: `${name}-identity`,
+      testMatch: /tests\/e2e-identity\.spec\.ts/,
+      dependencies: [`${name}-setup`, ...E2E_GATE],
+      use: { userName: name, screenshot: 'off' as const, trace: 'off' as const, video: 'off' as const, storageState: `auth/${name}.json` },
+    })),
     // E2E: the whole create -> verify (UI + CLI) -> delete flow, builder only. Same login chain as "-pages".
     //   npx playwright test --project=e2e
     {
       name: 'e2e',
       testMatch: /tests\/e2e\.spec\.ts/,
-      dependencies: ['builder-setup'],
+      dependencies: E2E_GATE,
       use: { userName: 'builder', trace: 'off' as const, storageState: 'auth/builder.json' },
+    },
+    // CLI canary (gate): ONE test, no browser. If the CLI cannot log in with the builder profile, the E2E projects do not start.
+    {
+      name: 'cli-canary',
+      testMatch: /tests\/cli-canary\.spec\.ts/,
+      use: { screenshot: 'off' as const, trace: 'off' as const },
     },
     // Negative tests that need no user: they run once, with the automatic screenshot (only fake values are typed).
     {

@@ -1,7 +1,8 @@
 """Fetch a static or dynamic secret from Akeyless and print ONLY safe info.
 
 Never prints the secret value, the token or the password.
-Usage:  python fetch_secret.py [ITEM_NAME] [--type auto|static|dynamic]
+Usage:  python fetch_secret.py [ITEM] [--type auto|static|dynamic]
+Without ITEM the static secret in AKEYLESS_TEST_FOLDER (name from data/lab-objects.json) is used.
 """
 import argparse
 import json
@@ -65,14 +66,22 @@ def fetch_dynamic(api, token, name):
     return f"keys={sorted(res)} username={user} password_length={len(str(res.get('password', '')))}"
 
 
+def default_item():
+    """AKEYLESS_TEST_FOLDER (required) + the static secret name from data/lab-objects.json."""
+    folder = os.environ.get("AKEYLESS_TEST_FOLDER")
+    if not folder:
+        sys.exit("error: give an item name or set AKEYLESS_TEST_FOLDER (see .env.example)")
+    names = json.loads((Path(__file__).resolve().parent.parent / "data/lab-objects.json").read_text())
+    return folder.rstrip("/") + "/" + names["staticSecret"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("item", nargs="?", default=os.environ.get("AKEYLESS_ITEM_NAME"),
-                        help="item name (default: env AKEYLESS_ITEM_NAME)")
+    parser.add_argument("item", nargs="?", default=None,
+                        help="item name (default: AKEYLESS_TEST_FOLDER + staticSecret from data/lab-objects.json)")
     parser.add_argument("--type", choices=["auto", "static", "dynamic"], default="auto")
     args = parser.parse_args()
-    if not args.item:
-        sys.exit("error: give an item name or set AKEYLESS_ITEM_NAME")
+    args.item = args.item or default_item()
 
     api = get_api()
     try:

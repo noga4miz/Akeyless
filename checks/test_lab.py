@@ -2,10 +2,9 @@
 
 Run:  dynamic-secret/.venv/bin/python -m pytest checks -v
 Safe by design: nothing is created in Akeyless, nothing secret is printed.
-A check that cannot run yet (for example the Dynamic Secret) is SKIPPED, never "passed".
+A missing prerequisite (CLI, profile, container) makes a check FAIL; nothing is skipped.
 """
 import json
-import os
 import re
 
 import pytest
@@ -16,10 +15,6 @@ NET = "akeyless-lab-net"
 
 
 ENV = load_env()   # one reader for .env (cli_helper); {} when the file is missing
-# Our workspace folder in Akeyless: taken from AKEYLESS_ITEM_NAME in .env (no personal name hard-coded).
-PATH = os.path.dirname(ENV.get("AKEYLESS_ITEM_NAME", ""))
-DYNAMIC_ITEM = f"{PATH}/lab-postgres-dynamic"  # real name created in the account
-PY = ROOT / "dynamic-secret/.venv/bin/python"  # the venv that has the SDK
 # Values that must never appear in files or output: the ONE rule set lives in cli_helper.secret_values().
 SECRET_VALUES = secret_values()
 
@@ -133,24 +128,3 @@ def test_db_password_is_checked(use_right_password):
 def test_sample_table_has_rows():
     code, out = psql(ENV["POSTGRES_USER"], ENV["POSTGRES_PASSWORD"], "select count(*) from lab_items")
     assert code == 0 and int(out.strip()) >= 1
-
-
-# ---------- CLI and SDK (restricted API key from task 2) ----------
-def test_cli_can_list_my_items():
-    code, out = run(["akeyless", "list-items", "--path", PATH, "--profile", "default"])
-    assert code == 0 and "MySecret" in out
-
-
-def test_sdk_script_fetches_static_secret_without_printing_it():
-    code, out = run([str(PY), "dynamic-secret/fetch_secret.py", f"{PATH}/MySecret", "--type", "static"])
-    assert code == 0 and out.startswith("ok"), out[:200]
-    assert not any(s in out for s in SECRET_VALUES)
-
-
-# ---------- Dynamic Secret (needs the Target + Dynamic Secret created in the console) ----------
-def test_dynamic_secret_fetch_returns_a_temporary_user():
-    code, _ = run(["akeyless", "describe-item", "--name", DYNAMIC_ITEM, "--profile", "default"])
-    if code != 0:
-        pytest.skip("Dynamic Secret not created yet (or not visible to the restricted API key)")
-    code, out = run([str(PY), "dynamic-secret/fetch_secret.py", DYNAMIC_ITEM, "--type", "dynamic"])
-    assert code == 0 and out.startswith("ok"), out[:200]
