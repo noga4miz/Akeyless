@@ -40,4 +40,4 @@ Title format: `<ID> <Area>: <what is checked>`. Users: `restricted` = the read-o
 | B19.6-1 | CLI Permissions: the reader cannot create a Static Secret (401 UnauthorizedAccess) | `tests/cli/permissions.spec.ts` | restricted |
 | B19.6-2 | CLI Permissions: the reader cannot delete an item (401 UnauthorizedAccess) | `tests/cli/permissions.spec.ts` | restricted |
 | B19.7-1 | CLI Items: the builder creates, reads and deletes a Static Secret | `tests/cli/secret-lifecycle.spec.ts` | builder |
-| API-1 | REST API (reader): log in with the key, read the lab secret metadata, reject a fake token, report a missing item | `tests/api/api-secret.spec.ts` | api |
+| API-1 | REST API (reader): log in with the key, read the lab secret metadata, reject a fake token, report a missing item | `tests/api/api-secret.spec.ts` | restricted |

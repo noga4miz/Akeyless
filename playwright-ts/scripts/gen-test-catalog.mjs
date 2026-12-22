@@ -24,6 +24,7 @@ for (const c of cli.auth) cliUser[c.id] = profileName(c.user);
 
 const userOfProject = (project, id) => {
   if (project === 'e2e' || project === 'cli-canary') return 'builder';
+  if (project === 'api') return 'restricted'; // REST API tests use the reader key (no browser project per user)
   if (project === 'negative') return 'none (no login)';
   if (project === 'cli') return cliUser[id] ?? '?';
   return project.split('-')[0]; // restricted-pages -> restricted

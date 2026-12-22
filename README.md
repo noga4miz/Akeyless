@@ -10,7 +10,7 @@ Everything here is written in English. Real credentials are never in this repo (
 |---|---|---|
 | `docker/` | `docker-compose.yml`: Akeyless Gateway (task 3), Postgres (task 4), and the Playwright test container (profile `tests`). `docker/db/` has the DB seed and notes. | `docker/README.md` |
 | `dynamic-secret/` | `fetch_secret.py`: logs in with an API Key and fetches a static or a dynamic secret (task 4, script part). Prints no secret values. | `dynamic-secret/README.md` |
-| `playwright-ts/` | Playwright UI tests for the Gateway console (task 5). Today: login + logout (per user) and a wrong-key test. | `playwright-ts/README.md` |
+| `playwright-ts/` | Playwright tests (task 5): UI tests for the Gateway console, CLI tests, E2E tests and direct REST API tests (project `api`: `tests/api/api-secret.spec.ts`, helper `utils/akeyless-api.ts`). The full list is the generated `docs/test-catalog.md`. | `playwright-ts/README.md` |
 | `checks/` | `pytest` lab checks for the whole lab (Gateway, DB, CLI, script, repo hygiene). | `checks/README.md` |
 | `data/akeyless-users.json` | The two test users (API Key + Access Role) and a permission matrix. Names of env variables only, never values. | section "Test users" below |
 | `docs/lab-journal.md` | Dated log: what was done, commands, versions, results, hurdles, decisions, what is not verified. | the journal |
@@ -55,13 +55,15 @@ On the host, from `playwright-ts/`:
     npm run test:headed            # see the browser
     npm run report                 # open the HTML report
     npm run typecheck
+    npx playwright test --project=api    # only the REST API tests (no browser)
+    npm run test:fail-demo               # intentional failure, writes a trace.zip (see the Task 5 bonus row)
 
 **4. Lab checks (from the repo root)**
 
     dynamic-secret/.venv/bin/python -m pip install -r checks/requirements.txt   # once
     dynamic-secret/.venv/bin/python -m pytest checks -v
 
-PASSED, FAILED and SKIPPED are different results; SKIPPED is not a pass.
+PASSED, FAILED and SKIPPED are different results; SKIPPED is not a pass. The environment checks (pytest `checks/`, Gateway, DB, CLI) run on the host or on the CI runner, NOT inside a container; this is intentional (the checks look at the containers from outside, for example with `docker ps`). Only the Playwright UI tests run in a container.
 
 ## Test users (data/akeyless-users.json)
 One file lists the test users and their type. A "user" here is an API Key auth method plus its Access Role (not a human login). Today: `restricted` (read+list only, exists; auth method `lab-reader`, formerly `Cli`) and `builder` (create/update/delete on items and targets; auth method `lab-builder`, role `lab-builder-role`; verified by CLI on 2026-12-20, see `docs/evidence/api-keys-cli-check.md`). The file holds env variable names, the rules, and a permission matrix (each cell marked verified, expected or TODO: verify). Real Access IDs and Keys are only in the git-ignored `.env` (template `.env.example`), never in this file. The `builder` user is an additional API Key with more permissions than `lab-reader`, for the automation (it is the Gateway container's identity, it created the Target and the Dynamic Secret from the CLI, and it is the user of the Playwright tests that create and delete secrets, for example `tests/e2e.spec.ts`); its role has Read, List and more on Items and Targets and Read, List on Auth Methods and Access Roles. It is a builder role, not admin, no test needs admin, and this work added no new GitHub Secret (the two `AKEYLESS_BUILDER_*` Secrets already existed for the Gateway).
@@ -86,7 +88,8 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 | Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. CI fetch not done (B11) | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
 | Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
 | Task 5: create a static secret, assert, second check (CLI), cleanup | done (B8, PR #6 merged, CI run 50808709201 green per the status page) | `docs/test-catalog.md` |
-| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | done locally (B9, branch `akeyless/B9-trace-intentional-fail`, PR pending): `npm test` headless, `npm run test:headed` headed; trace stays OFF for real-login projects on purpose (session data found in a test trace); trace is shown by the intentional failure `npm run test:fail-demo`; secret name prefix is a parameter (`AKEYLESS_TEST_PREFIX`) | `playwright-ts/README.md`, journal B9 |
+| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | done and merged (B9, PR #19): `npm test` headless, `npm run test:headed` headed; trace stays OFF for real-login projects on purpose (session data found in a test trace); trace is shown by the intentional failure `npm run test:fail-demo`; secret name prefix is a parameter (`AKEYLESS_TEST_PREFIX`) | `playwright-ts/README.md`, journal B9 |
+| Task 5 extra: REST API test | done and merged (B29, PR #22): project `api`, test API-1 (reader key: `/auth`, `/describe-item` of the lab secret, a fake token gives 401, a missing item gives 404; read only, no admin), and a third check in E2E-1 (after the UI and CLI checks the item is read through the API) | `playwright-ts/tests/api/api-secret.spec.ts`, `playwright-ts/utils/akeyless-api.ts`, `docs/test-catalog.md` |
 | CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the per-run report on `gh-pages` (run 50757512328) is green; the Dynamic Secret fetch step in CI (B11) is not done | section "CI" |
 | Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
 
@@ -135,7 +138,7 @@ Change made, with explicit approval, using the reader token on the local Gateway
 | `github-actions-secrets.png`, `github-actions-variables.png` | GitHub > Settings > Secrets and variables > Actions: the Secret names (5) and the Variable names with values (AKEYLESS_TEST_FOLDER, GATEWAY_TAG, POSTGRES_DB, POSTGRES_USER). GitHub never shows Secret values. The folder value is the candidate path shown elsewhere in these docs |
 | `../ci-walkthrough-img/` (14 pictures) and `../ci-walkthrough.html` | Internal CI walkthrough page of run 50987976842: `ci-01`, `ci-08` to `ci-13` are real screenshots; `ci-02` to `ci-07` are rendered from the job log (yellow banner) because GitHub shows logs only to signed-in users |
 
-No file in `docs/evidence/` contains a key or a secret value. Console screens were added on 2026-12-22 (rows above). Still not in the repo: the Auth Methods > New and Items > New dialogs that list every type (Task 1), Gateway login at `:8000/console` and `docker ps`, the Targets page in the console, an HTML report of the B8 run. The original screenshot of the CLI fetch showed the secret value; only the masked copy is kept.
+No file in `docs/evidence/` contains a key or a secret value. Console screens were added on 2026-12-22 (rows above). Still not in the repo: the Auth Methods > New and Items > New dialogs that list every type (Task 1), Gateway login at `:8000/console`, the Targets page in the console, an HTML report of the B8 run. The original screenshot of the CLI fetch showed the secret value; only the masked copy is kept.
 
 ## CI (GitHub Actions)
 
@@ -159,13 +162,14 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 - No schedule.
 
 **Jobs**
-1. `lint` (`lint.yml`, no secrets): the gitleaks action scans the git history for secrets (`.gitleaks.toml`); `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax.
-2. `env and tests` (one runner, runs after `lint`):
+1. `lint` (`lint.yml`, no secrets; starts at the same time as `scope`): the gitleaks action scans the git history for secrets (`.gitleaks.toml`); `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax.
+1b. `scope` (`scripts/ci-scope.sh`, decides which tests run: none, login smoke, or all).
+2. `env and tests` (one runner, waits for `scope` only; `lint` runs in parallel on purpose, a known trade-off in `ci.yml`, so a red `lint` still makes the PR red):
    - Environment (action `.github/actions/env`, `scripts/ci-env-up.sh`): the secrets guard (on a pull request, missing Secrets make the job red; on a manual run or a push, a "SKIPPED (not passed)" notice and green), the `.env` file, Docker Compose up (Akeyless Gateway and Postgres, the same compose file as locally; the Gateway connects out to Akeyless SaaS with an API key), and the Akeyless CLI install.
-   - Tests (action `.github/actions/tests`): pytest `checks/` (`pytest -x`, `test_cli_installed` first; the three checks that called akeyless.io were deleted, see PIPE-DESIGN in the journal; such tests should also exist against Akeyless's own account/server, not done because they need a real profile and must not run in CI, so CI has no coverage of the SDK static fetch), the Playwright UI tests in a container against the local Gateway console (`:8000/console`, API key login), and the nested evidence: stage the raw Allure results, secret scan (`scripts/ci-secret-scan.sh`), uploads. A found Secret value makes the run red and nothing is uploaded or published. The action always ends green and returns outputs, including `failed`.
+   - Tests (action `.github/actions/tests`): pytest `checks/` (these environment checks run on the runner, not in a container) (`pytest -x`, `test_cli_installed` first; the three checks that called akeyless.io were deleted, see PIPE-DESIGN in the journal; such tests should also exist against Akeyless's own account/server, not done because they need a real profile and must not run in CI, so CI has no coverage of the SDK static fetch), the Playwright UI tests in a container against the local Gateway console (`:8000/console`, API key login), and the nested evidence: stage the raw Allure results, secret scan (`scripts/ci-secret-scan.sh`), uploads. A found Secret value makes the run red and nothing is uploaded or published. The action always ends green and returns outputs, including `failed`.
    - "Fail when tests failed" (plain step in `ci.yml`): turns the job red when the output `failed` says so, so `clean` stays available after failed tests and the report still gets built.
    - Environment down (`always()` once checkout succeeded; containers and volumes removed, the CI-written `.env` deleted). On failure it also uploads the lab logs (input `job-status`).
-3. `allure` (no lab; calls the reusable `allure.yml`, only when ready and `clean`):
+3. `allure` (no lab; waits for `lint` and `env and tests`; calls the reusable `allure.yml`, only when ready and `clean`):
    - `report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table per stage on the run page (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
    - `publish` (second job of `allure.yml`): scans the built report, then pushes it to the `gh-pages` branch as `runs/<run_id>/` (one report per run, the last 20 kept, an index page lists them). Skipped for fork PRs (read-only token). The site is public, so only the scanned report goes there.
 
@@ -185,7 +189,7 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 - Audit (B10.12, gitleaks v8.30.1): all refs history (25 commits) 0 leaks, tracked tree 0 leaks. No custom Akeyless rule (the key format is not documented).
 - GitHub setting (the user): Settings > Security and quality > Advanced Security: enable Secret Protection and Push protection (free for public repos).
 
-**Status:** run 50757512328 (B10.10, commit `8e6acbc`) is green: lint, env and tests, build report, publish report. The `allure-report` environment url `https://noga4miz.github.io/Akeyless/runs/50757512328/` is the button on the run page; the link opens only after the Pages switch above. The one-YAML-per-topic structure (`f6e9699`) and the restructure on branch `akeyless/B16-ci-split` (two composite actions `env` and `tests`, one `allure.yml`) have no run result yet: pending, not verified on GitHub (local only: actionlint, YAML parse, `bash -n`, dry run of the scripts). TODO: verify on the first red run that the job is red, that `allure` still runs when `clean` is true, and that the lab logs are uploaded. Details and design notes: `playwright-ts/ci/README.md`.
+**Status (2026-12-22):** the work branches B9, B27, B28, B29 and DOC-1 are merged into `main` (PRs #19 to #24; PR #18 was closed without a merge) and there is no open PR. CI run 51038358222 (pull request run of B28, head `021d7e4`) is green: scope, lint, env and tests, build report, publish report; the log shows pytest 22 passed, Playwright 46 passed (44 tests + 2 login setups), no skipped line. The older run 50757512328 (B10.10) was the first with the per-run `gh-pages` report; the link opens only after the Pages switch above. Not done: the script `fetch_secret.py` is not run in CI (B11; the pytest check `test_ds_fetch` that fetches a Dynamic Secret through the Gateway does run). Details and design notes: `playwright-ts/ci/README.md`.
 
 ## Secrets
 Credentials go only in a git-ignored `.env` (templates: `.env.example` at the repo root and `docker/.env.example`, fake values) or in CI secrets. Never commit real keys. The tests, the script and the checks never print a key or a secret value.
