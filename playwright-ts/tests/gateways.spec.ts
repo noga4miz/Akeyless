@@ -4,21 +4,29 @@ import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
 
 // Area: Gateway (tests ideas, section 4), FUNCTIONAL, once per user. READ ONLY.
-// B21-4.1: the Gateways page shows the lab gateway we started in Docker, as Healthy (name and status from data/gateway.json).
-// The restricted (reader) user does not see it as Healthy (observed): the map says 'denied' and the test asserts exactly that.
-test('B21-4.1 Gateways page shows our lab gateway as Healthy', async ({ loggedIn, gatewaysPage, account }) => {
+// B21-4.1: the Gateways page and the lab gateway we started in Docker (name and statuses from data/gateway.json).
+//  - builder (expected 'pass'): a row with the gateway name and the status Healthy exists.
+//  - restricted/reader (expected 'denied', observed): the same name is shown ONLY as Inactive, never as Healthy.
+// The title names both users; the description and the asserts follow the user of the project.
+test('B21-4.1 Gateways: the lab gateway row is Healthy for the builder and only Inactive for the reader', async ({ loggedIn, gatewaysPage, account }) => {
+  const expected = expectedResult('B21-4.1', account.userName); // 'pass' = builder, 'denied' = reader
   await describeTest({
     ids: ['B21-4.1'],
-    description: `The Gateways page lists "${gateway.name}" with the status ${gateway.status} (older registrations of the same name may be Inactive). ` +
-      'If this fails, the problem is the environment, not the UI.',
+    description: expected === 'pass'
+      ? `The Gateways page has a row "${gateway.name}" with the status ${gateway.status}. If this fails, the problem is the environment, not the UI.`
+      : `The Gateways page has NO row "${gateway.name}" with the status ${gateway.status} for this user; the name is shown only as ${gateway.statusForReader}.`,
     area: 'Gateway',
     kind: 'Functional',
     story: 'Gateway status',
     user: account.userName,
     severity: 'critical',
   });
-  const expected = expectedResult('B21-4.1', account.userName); // 'denied' = this user does not see the gateway as Healthy
 
   await gatewaysPage.open();
-  await gatewaysPage.expectGateway(gateway.name, gateway.status, expected === 'pass');
+  if (expected === 'pass') {
+    await gatewaysPage.expectGateway(gateway.name, gateway.status);
+  } else {
+    await gatewaysPage.expectGateway(gateway.name, gateway.status, false);
+    await gatewaysPage.expectGateway(gateway.name, gateway.statusForReader); // verified in a real run (reader key), 2026-12-22
+  }
 });

@@ -3,7 +3,7 @@
   "auth": [
     {
       "id": "B19.1-1",
-      "title": "auth with a valid key returns a token (user restricted)",
+      "title": "a valid key returns a token (restricted user)",
       "kind": "Functional",
       "user": "restricted",
       "exitCode": 0,
@@ -14,7 +14,7 @@
     },
     {
       "id": "B19.1-2",
-      "title": "auth with a valid key returns a token (user builder)",
+      "title": "a valid key returns a token (builder user)",
       "kind": "Functional",
       "user": "builder",
       "exitCode": 0,
@@ -25,7 +25,7 @@
     },
     {
       "id": "B19.2-1",
-      "title": "auth with a wrong key is refused (user restricted, fake key)",
+      "title": "a wrong (fake) key is refused (restricted user)",
       "kind": "Negative",
       "user": "restricted",
       "accessKey": "ZmFrZWZha2VmYWtlZmFrZQ==",
@@ -36,7 +36,7 @@
   "itemsRead": [
     {
       "id": "B19.3-1",
-      "title": "list-items of the test folder shows MySecret",
+      "title": "list-items of the test folder shows MySecret (reader)",
       "kind": "Functional",
       "area": "Items",
       "story": "CLI read items",
@@ -54,7 +54,7 @@
     },
     {
       "id": "B19.3-2",
-      "title": "describe-item MySecret is a STATIC_SECRET",
+      "title": "describe-item says MySecret is a STATIC_SECRET (reader)",
       "kind": "Functional",
       "area": "Items",
       "story": "CLI read items",
@@ -72,7 +72,7 @@
     },
     {
       "id": "B19.3-3",
-      "title": "describe-permissions of MySecret: the reader has only read and list",
+      "title": "describe-permissions: the reader has only read and list on MySecret",
       "kind": "Functional",
       "area": "Items",
       "story": "CLI read items",
@@ -95,7 +95,7 @@
     },
     {
       "id": "B19.4-1",
-      "title": "get-secret-value of MySecret returns a value (length only, never shown)",
+      "title": "get-secret-value of MySecret returns a value (reader; only the length is checked)",
       "kind": "Functional",
       "area": "Items",
       "story": "CLI read items",
@@ -110,7 +110,7 @@
     },
     {
       "id": "B19.5-1",
-      "title": "get-secret-value of a missing item is refused (404 NotFound)",
+      "title": "get-secret-value of a missing item is refused with 404 NotFound (reader)",
       "kind": "Negative",
       "area": "Items",
       "story": "CLI read items",

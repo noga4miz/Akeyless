@@ -7,7 +7,7 @@ import { test } from './fixtures';
 // Also here: B8-1.3 empty fields and B8-1.4 protected page without a session (no typed key, so the screenshot stays on).
 // The values come from data/invalid-credentials.json (FAKE, explained there).
 // B8-1.2 Wrong key. The message was taken from a real run (gateway 5.9.0).
-test('B8-1.2 login with a wrong key is refused', async ({ loginPage }) => {
+test('B8-1.2 Login: a wrong key is refused', async ({ loginPage }) => {
   await describeTest({
     ids: ['B8-1.2'],
     description: 'A well-formed but unknown Access ID with a wrong key must not start a session: the login page stays and shows "Authentication failed.".',
@@ -24,7 +24,7 @@ test('B8-1.2 login with a wrong key is refused', async ({ loginPage }) => {
 });
 
 // B8-1.3 Empty fields. The required texts were observed (gateway 5.9.0): "The Access ID field is required." and the same for Access Key.
-test('B8-1.3 Sign in with empty fields is refused', async ({ loginPage }) => {
+test('B8-1.3 Login: Sign in with empty fields is refused', async ({ loginPage }) => {
   await describeTest({
     ids: ['B8-1.3'],
     description: 'Clicking Sign in with both fields empty starts no session: the form marks both fields required and the login page stays.',
@@ -41,7 +41,7 @@ test('B8-1.3 Sign in with empty fields is refused', async ({ loginPage }) => {
 
 // B8-1.4 Protected pages without a session, one case per URL (same logic, only the URL changes; the list is in data/protected-urls.json).
 for (const url of protectedUrls) {
-  test(`B8-1.4 ${url} without a session shows the login page`, async ({ loginPage }) => {
+  test(`B8-1.4 Login: opening ${url} without a session shows the login page`, async ({ loginPage }) => {
     await describeTest({
       ids: ['B8-1.4'],
       description: `Opening ${url} directly with no session redirects to the login page /console/ (observed for /console/items).`,

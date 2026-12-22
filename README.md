@@ -85,7 +85,7 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 | Task 3: Gateway in Docker (`:8000/console`) | done, login verified | `docker/`, journal B3 |
 | Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. CI fetch not done (B11) | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
 | Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
-| Task 5: create a static secret, assert, second check (CLI), cleanup | NOT done (B8) | planned: `docs/test-catalog.md` section "Tests to add" |
+| Task 5: create a static secret, assert, second check (CLI), cleanup | done (B8, PR #6 merged, CI run 50808709201 green per the status page) | `docs/test-catalog.md` |
 | Task 5 bonus: headed/headless, trace on failure, parameterized name/path | done locally (B9, branch `akeyless/B9-trace-intentional-fail`, PR pending): `npm test` headless, `npm run test:headed` headed; trace stays OFF for real-login projects on purpose (session data found in a test trace); trace is shown by the intentional failure `npm run test:fail-demo`; secret name prefix is a parameter (`AKEYLESS_TEST_PREFIX`) | `playwright-ts/README.md`, journal B9 |
 | CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the per-run report on `gh-pages` (run 50757512328) is green; the Dynamic Secret fetch step in CI (B11) is not done | section "CI" |
 | Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
@@ -106,6 +106,10 @@ Change made, with explicit approval, using the reader token on the local Gateway
 - Undo: `akeyless gateway-delete-allowed-access --name lab-builder-allowed --gateway-url http://127.0.0.1:8000` (reader token).
 - UI alternative (Manage Gateway in the Gateway console): not available to our keys.
 - Sources: `docs/evidence/gateway-allowed-access-help.md` (local `--help`), https://docs.akeyless.io/docs/cli-reference-gateway, https://docs.akeyless.io/docs/gateway-access-permissions, https://docs.akeyless.io/docs/gateway-access-permissions-reference. The error name is not in the docs (TODO: verify).
+
+## Presentations
+
+The presentation deck is kept locally by the author and is not committed to this repository (the `.pptx` file is git-ignored). Slide text is based on the files in `docs/evidence/`.
 
 ## Evidence index (`docs/evidence/`)
 
@@ -130,8 +134,9 @@ Change made, with explicit approval, using the reader token on the local Gateway
 | `allure-overview-pr18.png`, `allure-cli-describe-item.png` | Allure report of the CI run for PR 18 (overview) and one CLI test open (item ids covered) |
 | `ci-actions-graph.png` | GitHub Actions run page: the job graph of the CI workflow (real screenshot) |
 | `docker-ps-gateway-postgres.png` | `docker ps` of the lab: Gateway and Postgres containers (container ids covered) |
-| `allure-ui-gateways-page-restricted.png` | Allure, test B21-4.1 for the restricted (reader) user: the lab gateway is NOT shown as Healthy and the test expects exactly that (cause unverified, TODO: verify; gateway ids covered) |
-| `../ci-walkthrough-img/` (13 pictures) and `../ci-walkthrough.html` | Internal CI walkthrough page of run 50987976842: `ci-01`, `ci-08` to `ci-13` are real screenshots; `ci-02` to `ci-07` are rendered from the job log (yellow banner) because GitHub shows logs only to signed-in users |
+| `allure-ui-gateways-page-restricted.png` | Allure, test B21-4.1 for the restricted (reader) user, taken before the test was renamed: the lab gateway is not shown as Healthy; the reader sees the row only as Inactive and the current test expects exactly that (why: TODO: verify; gateway ids covered) |
+| `github-actions-secrets.png`, `github-actions-variables.png` | GitHub > Settings > Secrets and variables > Actions: the Secret names (5) and the Variable names with values (AKEYLESS_TEST_FOLDER, GATEWAY_TAG, POSTGRES_DB, POSTGRES_USER). GitHub never shows Secret values. The folder value is the candidate path shown elsewhere in these docs |
+| `../ci-walkthrough-img/` (14 pictures) and `../ci-walkthrough.html` | Internal CI walkthrough page of run 50987976842: `ci-01`, `ci-08` to `ci-13` are real screenshots; `ci-02` to `ci-07` are rendered from the job log (yellow banner) because GitHub shows logs only to signed-in users |
 
 No file in `docs/evidence/` contains a key or a secret value. Console screens were added on 2026-12-22 (rows above). Still not in the repo: the Auth Methods > New and Items > New dialogs that list every type (Task 1), Gateway login at `:8000/console` and `docker ps`, the Targets page in the console, an HTML report of the B8 run. The original screenshot of the CLI fetch showed the secret value; only the masked copy is kept.
 
@@ -169,7 +174,8 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 
 **Secrets and Variables** (names only; values are set in GitHub > Settings, never in the repo)
 - Secrets: `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (the UI tests), `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (the Gateway), `POSTGRES_PASSWORD`.
-- Variables: `POSTGRES_DB`, `POSTGRES_USER`, `GATEWAY_TAG` (a pinned version such as `5.9.0`; `latest` is refused). Also required: `AKEYLESS_TEST_FOLDER` (folder for UI-test objects; object names live in `data/lab-objects.json`, not in CI). Optional: `CLUSTER_NAME` (default `ci-lab`).
+- Variables: `POSTGRES_DB` (`labdb`), `POSTGRES_USER` (`labadmin`), `GATEWAY_TAG` (`5.9.0`; `latest` is refused), and `AKEYLESS_TEST_FOLDER` (required, no default: the folder of ALL test objects, UI and CLI; the env variable of the same name; `ci.yml` passes `vars.AKEYLESS_TEST_FOLDER` to the input `akeyless-test-folder` of `.github/actions/env/action.yml`, and `playwright-ts/utils/test-folder.ts` reads it; object names live in `data/lab-objects.json`). Optional: `CLUSTER_NAME` (default `ci-lab`). `AKEYLESS_ITEM_NAME` is no longer used (nothing under `.github/`, `scripts/`, `playwright-ts/`, `docker/` reads it).
+- Screenshots of both tabs, names only: `docs/evidence/github-actions-secrets.png`, `docs/evidence/github-actions-variables.png`.
 
 **Where to see the results**
 - The run page (Actions > the CI run) shows the Job Summary table. The "button" to the report is the `allure-report` environment link in the `publish report` job box: `https://<owner>.github.io/<repo>/runs/<run_id>/` (the owner comes from `github.repository_owner`).

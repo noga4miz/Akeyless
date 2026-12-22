@@ -1,5 +1,6 @@
 {
-  "_comment": "The lab Gateway as the Gateways page shows it (observed: name = INITIAL_DISPLAY_NAME of docker/docker-compose.yml, exactly one row Healthy; older registrations with the same name are Inactive).",
+  "_comment": "The lab Gateway as the Gateways page shows it (observed: name = INITIAL_DISPLAY_NAME of docker/docker-compose.yml, exactly one row Healthy; older registrations with the same name are Inactive; the reader key sees the same name only as Inactive, verified in a real run 2026-12-22).",
   "name": "akeyless-lab-gateway",
-  "status": "Healthy"
+  "status": "Healthy",
+  "statusForReader": "Inactive"
 }
