@@ -107,10 +107,6 @@ Change made, with explicit approval, using the reader token on the local Gateway
 - UI alternative (Manage Gateway in the Gateway console): not available to our keys.
 - Sources: `docs/evidence/gateway-allowed-access-help.md` (local `--help`), https://docs.akeyless.io/docs/cli-reference-gateway, https://docs.akeyless.io/docs/gateway-access-permissions, https://docs.akeyless.io/docs/gateway-access-permissions-reference. The error name is not in the docs (TODO: verify).
 
-## Presentations
-
-The presentation deck is kept locally by the author and is not committed to this repository (the `.pptx` file is git-ignored). Slide text is based on the files in `docs/evidence/`.
-
 ## Evidence index (`docs/evidence/`)
 
 | File | What it shows |
@@ -133,8 +129,9 @@ The presentation deck is kept locally by the author and is not committed to this
 | `cli-1-install-and-first-profile.png` to `cli-4-get-secret-value-run-masked.png` | CLI story in run order: install and first-run profile (Access ID masked), `akeyless -h`, `get-secret-value -h`, the fetch (returned value masked) |
 | `allure-overview-pr18.png`, `allure-cli-describe-item.png` | Allure report of the CI run for PR 18 (overview) and one CLI test open (item ids covered) |
 | `ci-actions-graph.png` | GitHub Actions run page: the job graph of the CI workflow (real screenshot) |
+| `ci-pipeline-graph-real-run.png` | GitHub Actions job graph of CI run 51025372226 (push to main): lint and scope in parallel, then env and tests, build report, publish report |
 | `docker-ps-gateway-postgres.png` | `docker ps` of the lab: Gateway and Postgres containers (container ids covered) |
-| `allure-ui-gateways-page-restricted.png` | Allure, test B21-4.1 for the restricted (reader) user, taken before the test was renamed: the lab gateway is not shown as Healthy; the reader sees the row only as Inactive and the current test expects exactly that (why: TODO: verify; gateway ids covered) |
+| `allure-ui-gateways-page-restricted.png` | Allure, test B21-4.1 for the restricted (reader) user, taken before the test was renamed: the lab gateway is not shown as Healthy; the reader sees the row only as Inactive and the current test expects exactly that (gateway ids covered) |
 | `github-actions-secrets.png`, `github-actions-variables.png` | GitHub > Settings > Secrets and variables > Actions: the Secret names (5) and the Variable names with values (AKEYLESS_TEST_FOLDER, GATEWAY_TAG, POSTGRES_DB, POSTGRES_USER). GitHub never shows Secret values. The folder value is the candidate path shown elsewhere in these docs |
 | `../ci-walkthrough-img/` (14 pictures) and `../ci-walkthrough.html` | Internal CI walkthrough page of run 50987976842: `ci-01`, `ci-08` to `ci-13` are real screenshots; `ci-02` to `ci-07` are rendered from the job log (yellow banner) because GitHub shows logs only to signed-in users |
 

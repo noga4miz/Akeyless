@@ -15,3 +15,9 @@ allure-raw/
 
 # Repo-local CLI binary and its profiles (contain access keys): never commit
 .tools
+
+# Assignment PDF (local copy, not part of the deliverable)
+Akeyless_Technical_Assignment*.pdf
+
+# Presentation decks: local only, numbered, never committed
+docs/presentations/*.pptx
