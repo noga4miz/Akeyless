@@ -40,11 +40,11 @@ Console: `http://localhost:8000/console`. Log in with the **Access Key** tab (th
     .venv/bin/python fetch_secret.py "/path/to/item"                 # type detected
     .venv/bin/python fetch_secret.py "/path/to/item" --type dynamic
 
-Works today on the static secret `MySecret`. The dynamic path also ran successfully end to end on 2026-12-20 (see "Status").
+Works today on the static secret `MySecret`. The dynamic path also ran successfully end to end on 2026-12-20 (see "Status"). **Local only:** CI does not run this script; CI runs the equivalent pytest check `checks/test_ds_fetch.py` (PDF task 4b asks for a script or a pipeline; the script is kept for the local demo).
 
 **3. Playwright UI tests (task 5)**
 
-In a container (the way CI will run them), from `docker/`:
+In a container (the way CI runs them), from `docker/`:
 
     docker compose --env-file ../.env --profile tests run --rm playwright
 
@@ -56,7 +56,7 @@ On the host, from `playwright-ts/`:
     npm run report                 # open the HTML report
     npm run typecheck
     npx playwright test --project=api    # only the REST API tests (no browser)
-    npm run test:fail-demo               # intentional failure, writes a trace.zip (see the Task 5 bonus row)
+    npm run test:fail-demo               # intentional failure, writes a trace.zip (local only, see "Local only" below)
 
 **4. Lab checks (from the repo root)**
 
@@ -85,12 +85,12 @@ One file lists the test users and their type. A "user" here is an API Key auth m
 | Task 1: console tour (auth methods, access roles, kinds of secrets) | done by the user; three console screens kept (2026-12-22); the New dialogs with all types are not captured yet | `docs/evidence/console-*.png` |
 | Task 2: `MySecret`, API Key, Access Role Read+List, CLI fetch | done | journal "Earlier tasks" |
 | Task 3: Gateway in Docker (`:8000/console`) | done, login verified | `docker/`, journal B3 |
-| Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. CI fetch not done (B11) | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
+| Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. `fetch_secret.py` runs locally only; CI runs the equivalent pytest check `test_ds_fetch` (see "Local only") | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
 | Task 5: Playwright login test, step pictures, container run | done (2 passed) | `playwright-ts/`, `docs/test-catalog.md` |
 | Task 5: create a static secret, assert, second check (CLI), cleanup | done (B8, PR #6 merged, CI run 50808709201 green per the status page) | `docs/test-catalog.md` |
-| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | done and merged (B9, PR #19): `npm test` headless, `npm run test:headed` headed; trace stays OFF for real-login projects on purpose (session data found in a test trace); trace is shown by the intentional failure `npm run test:fail-demo`; secret name prefix is a parameter (`AKEYLESS_TEST_PREFIX`) | `playwright-ts/README.md`, journal B9 |
+| Task 5 bonus: headed/headless, trace on failure, parameterized name/path | done and merged (B9, PR #19): `npm test` headless, `npm run test:headed` headed; trace stays OFF for real-login projects on purpose (session data found in a test trace); trace is shown by the intentional failure `npm run test:fail-demo`; secret name prefix is a parameter (`AKEYLESS_TEST_PREFIX`). `test:headed` and `test:fail-demo` are local only (CI runs headless and has no intentional failure) | `playwright-ts/README.md`, journal B9 |
 | Task 5 extra: REST API test | done and merged (B29, PR #22): project `api`, test API-1 (reader key: `/auth`, `/describe-item` of the lab secret, a fake token gives 401, a missing item gives 404; read only, no admin), and a third check in E2E-1 (after the UI and CLI checks the item is read through the API) | `playwright-ts/tests/api/api-secret.spec.ts`, `playwright-ts/utils/akeyless-api.ts`, `docs/test-catalog.md` |
-| CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the per-run report on `gh-pages` (run 50757512328) is green; the Dynamic Secret fetch step in CI (B11) is not done | section "CI" |
+| CI (GitHub Actions) | PR runs are green on GitHub (see "CI"); the per-run report on `gh-pages` (run 50757512328) is green; the Dynamic Secret is fetched in CI by the pytest check `test_ds_fetch` (the script `fetch_secret.py` is local only) | section "CI" |
 | Regression-suite extension (CRUD, negative, missing permissions) | NOT done (B13); described in the catalog | |
 
 Dynamic Secret (2026-12-20): created and fetched. The blocker was the Gateway identity: creating a Dynamic Secret makes the Gateway read the Target with its OWN identity, and the Gateway was running with the reader key (read+list only). The Gateway now runs with the builder key (compose maps `AKEYLESS_BUILDER_ACCESS_ID` and `AKEYLESS_BUILDER_ACCESS_KEY` from `.env`). Details: `docs/evidence/dynamic-secret-run.md`.
@@ -170,6 +170,7 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
    - "Fail when tests failed" (plain step in `ci.yml`): turns the job red when the output `failed` says so, so `clean` stays available after failed tests and the report still gets built.
    - Environment down (`always()` once checkout succeeded; containers and volumes removed, the CI-written `.env` deleted). On failure it also uploads the lab logs (input `job-status`).
 3. `allure` (no lab; waits for `lint` and `env and tests`; calls the reusable `allure.yml`, only when ready and `clean`):
+   - Graph note: GitHub draws the `lint` line close to `env and tests`, but it really goes to `allure`. The YAML says `env-and-tests: needs: scope` only, and `allure: needs: [lint, env-and-tests]`. So `env and tests` does not wait for `lint`; only the report and its publishing do.
    - `report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table per stage on the run page (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
    - `publish` (second job of `allure.yml`): scans the built report, then pushes it to the `gh-pages` branch as `runs/<run_id>/` (one report per run, the last 20 kept, an index page lists them). Skipped for fork PRs (read-only token). The site is public, so only the scanned report goes there.
 
@@ -189,7 +190,20 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 - Audit (B10.12, gitleaks v8.30.1): all refs history (25 commits) 0 leaks, tracked tree 0 leaks. No custom Akeyless rule (the key format is not documented).
 - GitHub setting (the user): Settings > Security and quality > Advanced Security: enable Secret Protection and Push protection (free for public repos).
 
-**Status (2026-12-22):** the work branches B9, B27, B28, B29 and DOC-1 are merged into `main` (PRs #19 to #24; PR #18 was closed without a merge) and there is no open PR. CI run 51038358222 (pull request run of B28, head `021d7e4`) is green: scope, lint, env and tests, build report, publish report; the log shows pytest 22 passed, Playwright 46 passed (44 tests + 2 login setups), no skipped line. The older run 50757512328 (B10.10) was the first with the per-run `gh-pages` report; the link opens only after the Pages switch above. Not done: the script `fetch_secret.py` is not run in CI (B11; the pytest check `test_ds_fetch` that fetches a Dynamic Secret through the Gateway does run). Details and design notes: `playwright-ts/ci/README.md`.
+**Status (2026-12-22):** the work branches B9, B27, B28, B29 and DOC-1 are merged into `main` (PRs #19 to #24; PR #18 was closed without a merge) and there is no open PR. CI run 51038358222 (pull request run of B28, head `021d7e4`) is green: scope, lint, env and tests, build report, publish report; the log shows pytest 22 passed, Playwright 46 passed (44 tests + 2 login setups), no skipped line. The older run 50757512328 (B10.10) was the first with the per-run `gh-pages` report; the link opens only after the Pages switch above. The script `fetch_secret.py` is local only (not run in CI); the pytest check `test_ds_fetch`, which fetches a Dynamic Secret through the Gateway, does run in CI. Details and design notes: `playwright-ts/ci/README.md`.
+
+## Local only (not run by CI)
+
+Rule: what CI does not run is either not in the assignment PDF (then it is not presented as part of the solution) or it is asked for by the PDF (then it is kept, and labelled local only). The CI list is read from `.github/workflows/*.yml` and the scripts they call.
+
+| What | Runs where | PDF section | In CI instead |
+|---|---|---|---|
+| `dynamic-secret/fetch_secret.py` | local only | task 4b (script or pipeline fetches the Dynamic Secret) | the pytest check `checks/test_ds_fetch.py` fetches a Dynamic Secret through the Gateway |
+| `npm run test:headed` (headed browser) | local only | task 5, Bonus (headed and headless) | CI runs headless |
+| `npm run test:fail-demo` (intentional failure with a `trace.zip`) | local only | task 5, Bonus (trace on failure) and "how failures would be diagnosed" | none; the project `diagnose-demo` exists only when `DIAGNOSE_DEMO=1` |
+| Console tour and creating `MySecret`, the API Key and the Access Role by hand | manual in the console | tasks 1 and 2a-2c | none (the automated tests use these objects) |
+
+Dynamic Secret fetches create a temporary database user that expires after the TTL; the checks and tests create no permanent items in Akeyless (the UI and CLI tests delete what they create).
 
 ## Secrets
 Credentials go only in a git-ignored `.env` (templates: `.env.example` at the repo root and `docker/.env.example`, fake values) or in CI secrets. Never commit real keys. The tests, the script and the checks never print a key or a secret value.

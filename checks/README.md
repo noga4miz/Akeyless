@@ -1,6 +1,6 @@
 # Lab checks
 
-Automated checks for the Gateway, Postgres, the CLI and the SDK script. They create nothing in Akeyless and print no secrets. They run on the host or on the CI runner, NOT inside a container (intentional: they inspect the containers from outside, for example with `docker ps`).
+Automated checks for the Gateway, Postgres, the CLI and the SDK script. They create no permanent items in Akeyless (a Dynamic Secret fetch creates one temporary database user that expires after the TTL) and print no secrets. They run on the host or on the CI runner, NOT inside a container (intentional: they inspect the containers from outside, for example with `docker ps`).
 
 ```
 dynamic-secret/.venv/bin/python -m pip install -r checks/requirements.txt   # once

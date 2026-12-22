@@ -1,6 +1,7 @@
 # dynamic-secret (task 4b)
 
 Small script that logs in to Akeyless with an API key and fetches a static or a dynamic secret.
+Run it locally only: CI does not run this script; CI runs the equivalent pytest check `checks/test_ds_fetch.py` (PDF task 4b).
 It prints only `ok` and safe info (key names, username, password length). Never the value.
 
 Setup (from this folder):
