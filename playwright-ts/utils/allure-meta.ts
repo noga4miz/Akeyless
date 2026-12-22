@@ -14,12 +14,13 @@ const STAGES = {
   UI: { parentSuite: '2. UI', epic: 'Akeyless Gateway console' },
   CLI: { parentSuite: '3. CLI', epic: 'Akeyless CLI' },
   E2E: { parentSuite: '4. E2E', epic: 'Akeyless end-to-end' },
+  API: { parentSuite: '5. API', epic: 'Akeyless REST API' },
 };
 
 export async function describeTest(meta: {
   ids: string[]; // the test ids, for example ['B8-1.1', 'B8-1.5'] (shown as tags in the report)
   description: string;
-  stage?: 'UI' | 'CLI' | 'E2E'; // which report stage; default UI
+  stage?: 'UI' | 'CLI' | 'E2E' | 'API'; // which report stage; default UI
   area: string; // 'Login'; later 'Navigation', 'Items', 'Gateway'
   kind: 'Functional' | 'Negative';
   story: string;
