@@ -132,6 +132,9 @@ Change made, with explicit approval, using the reader token on the local Gateway
 | `cli-1-install-and-first-profile.png` to `cli-4-get-secret-value-run-masked.png` | CLI story in run order: install and first-run profile (Access ID masked), `akeyless -h`, `get-secret-value -h`, the fetch (returned value masked) |
 | `allure-overview-pr18.png`, `allure-cli-describe-item.png` | Allure report of the CI run for PR 18 (overview) and one CLI test open (item ids covered) |
 | `ci-actions-graph.png` | GitHub Actions run page: the job graph of the CI workflow (real screenshot) |
+| `ci-demo-1-docs-only.png`, `ci-demo-2-code-smoke.png`, `ci-demo-3-tests-all.png` | GitHub run pages of the three demo runs of PR #31 (docs only: scope none, 42 s; a comment in `pages/LoginPage.ts`: smoke, 3 tests, 5 m 52 s; a touched test file: all, 68 tests). The PR was closed, not merged |
+| `ci-pr30-code-smoke.png` | Run #71 of PR #30 (a workflow file change): smoke scope, 25 tests; the code-change example |
+| `ci-docs-automerge-run.png` | The run of `docs-automerge.yml` on PR #30 (jobs lint and merge); a workflow-file PR is code, so it was not merged by it |
 | `ci-pipeline-graph-real-run.png` | GitHub Actions job graph of CI run 51025372226 (push to main): lint and scope in parallel, then env and tests, build report, publish report |
 | `docker-ps-gateway-postgres.png` | `docker ps` of the lab: Gateway and Postgres containers (container ids covered) |
 | `allure-ui-gateways-page-restricted.png` | Allure, test B21-4.1 for the restricted (reader) user, taken before the test was renamed: the lab gateway is not shown as Healthy; the reader sees the row only as Inactive and the current test expects exactly that (gateway ids covered) |
@@ -145,6 +148,20 @@ No file in `docs/evidence/` contains a key or a secret value. Console screens we
 One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (triggers, permissions, concurrency, and the calls); each topic lives in its own file. The runner (a GitHub-hosted Ubuntu VM) builds the whole lab itself: it does not use anything from a laptop. Nothing is tested against console.akeyless.io.
 
 **Docs-only auto-merge:** `.github/workflows/docs-automerge.yml` merges a pull request by itself when `scripts/ci-scope.sh` says `none` (only documentation changed), the PR comes from this repository, is not a draft, is not a `demo` branch and has no label `no-automerge`; lint must be green first. Everything else (code, tests, workflows, mixed) needs a human. A push to main that only changes docs does not run CI. If the organization blocks the merge call: Settings > Actions > General > Workflow permissions > Read and write permissions.
+
+**What runs, depending on what changed** (`scripts/ci-scope.sh`; any doubt means all):
+
+| What changed | Scope | What runs | Proof (demo PR #31, closed, not merged) |
+|---|---|---|---|
+| Only documentation (`*.md`, and under `docs/`: html, png, jpg, svg, pdf, pptx, docx) | `none` | Only `scope` and `lint` (42 s, 0 tests). A docs-only PR is then merged automatically | [run 51053906049](https://github.com/noga4miz/Akeyless/actions/runs/51053906049), `docs/evidence/ci-demo-1-docs-only.png` |
+| General code (`pages/`, `utils/`, config, scripts, workflows, `docker/`) | `smoke` | 3 tests (`--grep @smoke --no-deps`: login for restricted and builder, CLI B19.1-1) plus the 22 Environment checks; 5 m 52 s | [run 51054127853](https://github.com/noga4miz/Akeyless/actions/runs/51054127853), `docs/evidence/ci-demo-2-code-smoke.png`; real example: PR #30 (a workflow file), run #71, 25 tests, 6 m 32 s, `docs/evidence/ci-pr30-code-smoke.png` |
+| Tests, data, `package*.json`, push to `main`, manual run `all` | `all` | 46 Playwright + 22 pytest = 68 passed, 0 failed (run page: 7 m 50 s) | [run 51055532627](https://github.com/noga4miz/Akeyless/actions/runs/51055532627), `docs/evidence/ci-demo-3-tests-all.png` |
+
+Correction: an earlier rule said "only `docker/` changed = login test". That rule is gone: a change in `docker/` is general code, so `smoke`.
+
+Honest status: verified are the three scopes above and that the auto-merge guards (draft, `DEMO` branch name, label) stop the merge. NOT proven yet: the positive path, a real automatic merge of a docs-only PR; the first real docs PR will show it. `docs/evidence/ci-docs-automerge-run.png` is the run of `docs-automerge.yml` itself on PR #30 (a workflow file, so code); by design it was not merged by it.
+
+**Job Summary table (run page):** one row per area, from `scripts/ci-summary.sh`: Environment, UI, CLI, E2E, API and Login setup, plus a Total row. Example, full run 51055532627: 22 + 26 + 12 + 5 + 1 + 2 = 68. The login setups are their own row, not part of UI.
 
 | File | Role |
 |---|---|
@@ -165,7 +182,7 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 
 **Jobs**
 1. `lint` (`lint.yml`, no secrets; starts at the same time as `scope`): the gitleaks action scans the git history for secrets (`.gitleaks.toml`); `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax.
-1b. `scope` (`scripts/ci-scope.sh`, decides which tests run: none, smoke (login test + one CLI test), or all).
+1b. `scope` (`scripts/ci-scope.sh`, decides which tests run: none, smoke (3 tests: login for restricted and builder, CLI B19.1-1), or all).
 2. `env and tests` (one runner, waits for `scope` only; `lint` runs in parallel on purpose, a known trade-off in `ci.yml`, so a red `lint` still makes the PR red):
    - Environment (action `.github/actions/env`, `scripts/ci-env-up.sh`): the secrets guard (on a pull request, missing Secrets make the job red; on a manual run or a push, a "SKIPPED (not passed)" notice and green), the `.env` file, Docker Compose up (Akeyless Gateway and Postgres, the same compose file as locally; the Gateway connects out to Akeyless SaaS with an API key), and the Akeyless CLI install.
    - Tests (action `.github/actions/tests`): pytest `checks/` (these environment checks run on the runner, not in a container) (`pytest -x`, `test_cli_installed` first; the three checks that called akeyless.io were deleted, see PIPE-DESIGN in the journal; such tests should also exist against Akeyless's own account/server, not done because they need a real profile and must not run in CI, so CI has no coverage of the SDK static fetch), the Playwright UI tests in a container against the local Gateway console (`:8000/console`, API key login), and the nested evidence: stage the raw Allure results, secret scan (`scripts/ci-secret-scan.sh`), uploads. A found Secret value makes the run red and nothing is uploaded or published. The action always ends green and returns outputs, including `failed`.
@@ -173,7 +190,7 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
    - Environment down (`always()` once checkout succeeded; containers and volumes removed, the CI-written `.env` deleted). On failure it also uploads the lab logs (input `job-status`).
 3. `allure` (no lab; waits for `lint` and `env and tests`; calls the reusable `allure.yml`, only when ready and `clean`):
    - Graph note: GitHub draws the `lint` line close to `env and tests`, but it really goes to `allure`. The YAML says `env-and-tests: needs: scope` only, and `allure: needs: [lint, env-and-tests]`. So `env and tests` does not wait for `lint`; only the report and its publishing do.
-   - `report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table per stage on the run page (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
+   - `report`: ONE Allure report with two stages ("1. Environment" and "2. UI") from `scripts/ci-allure.sh`, a pass/fail table on the run page, one row per area, Login setup separate (Job Summary, `scripts/ci-summary.sh`), and on a PR the official `allure-framework/allure-action` comment with the link.
    - `publish` (second job of `allure.yml`): scans the built report, then pushes it to the `gh-pages` branch as `runs/<run_id>/` (one report per run, the last 20 kept, an index page lists them). Skipped for fork PRs (read-only token). The site is public, so only the scanned report goes there.
 
 **Secrets and Variables** (names only; values are set in GitHub > Settings, never in the repo)
