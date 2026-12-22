@@ -107,9 +107,9 @@ Change made, with explicit approval, using the reader token on the local Gateway
 - UI alternative (Manage Gateway in the Gateway console): not available to our keys.
 - Sources: `docs/evidence/gateway-allowed-access-help.md` (local `--help`), https://docs.akeyless.io/docs/cli-reference-gateway, https://docs.akeyless.io/docs/gateway-access-permissions, https://docs.akeyless.io/docs/gateway-access-permissions-reference. The error name is not in the docs (TODO: verify).
 
-## Presentations (`docs/presentations/`)
+## Presentations
 
-The deck is kept as numbered files: `docs/presentations/Akeyless-Assignment-vNN.pptx` (two digits). The latest is `Akeyless-Assignment-v01.pptx` (29 slides, 2026-12-22). Rule: a new version is a copy saved as the next free number; a numbered file is never overwritten. The old unnumbered `docs/Akeyless-Assignment.pptx` was moved here as v01 (same content). The `.pptx` is not committed.
+The presentation deck is kept locally by the author and is not committed to this repository (the `.pptx` file is git-ignored). Slide text is based on the files in `docs/evidence/`.
 
 ## Evidence index (`docs/evidence/`)
 

@@ -543,7 +543,7 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Not consistent: `docs/test-catalog.md` (last update 2026-12-20) lists only login, E2E-1 and planned items; it is not the current inventory. This page and the pages above are. TODO: refresh or retire the catalog.
 - Lesson: when a log-based picture is used, say so on the picture and on the page; run the page through a headless browser (`file://`) and view it once, because RTL pages with English phrases need `<bdi>` around the quoted English parts.
 
-## 2026-12-22 - B27 variable consolidation (branch `akeyless/B27-task2-api-key-access-role`, not committed, not pushed)
+## 2026-12-22 - B27 variable consolidation (written on branch `akeyless/B27-task2-api-key-access-role`; these changes travel in B28, see the correction below)
 - CORRECTION: `AKEYLESS_ITEM_NAME` and `AKEYLESS_DS_NAME` are removed everywhere (the user deleted both GitHub Variables). The optional default in `playwright-ts/data/static-secret-create.json` (B19.9a) is superseded. Earlier entries that mention these variables are history.
 - `AKEYLESS_TEST_FOLDER` is the only path variable. It is REQUIRED and has no default in git. Object names live in the new `data/lab-objects.json` (staticSecret `MySecret`, dynamicSecret `lab-postgres-dynamic`); the full path is built as folder + name. The file is untracked and must be added at commit.
 - Code: `lab_path()` in `checks/cli_helper.py`; `default_item()` in `dynamic-secret/fetch_secret.py`; `STATIC_SECRET_PATH` and `DYNAMIC_SECRET_PATH` exported from `playwright-ts/utils/test-folder.ts` (no consumer yet). `globalSetup` `assertTestFolder` fails with a clear message when the folder is unset.
@@ -574,3 +574,9 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Created `docs/presentations/`, saved the deck as `docs/presentations/Akeyless-Assignment-v01.pptx` (checked identical with `cmp`), then removed the unnumbered copy so there is no second place to edit by mistake.
 - Rule (in the akeyless-doc agent file and the project lessons): every deck edit starts by copying the latest file to the next free `vNN`; never overwrite a numbered file.
 - README: new "Presentations" section; the stale B8 row in "Status against the assignment" now says done (PR #6 merged, CI run 50808709201 green, from the status page). The B13 row stays "NOT done" (status page says not started; not verified otherwise).
+
+## 2026-12-22 - B28: corrections to the B27 follow-up entries (branch `akeyless/B28-test-titles-catalog`)
+- CORRECTION: the B27 follow-up entries above say the renames, catalog generator, B21-4.1 per-user gateway check and `docs/evidence/` additions are "on the B27 branch". B27 (PR #20) was merged to main after green CI run `51020234676` (45 passed, 0 skipped; pytest 21 passed). The renames, the test catalog generator, the B21-4.1 per-user gateway check and the docs/evidence files travel in B28 (`akeyless/B28-test-titles-catalog`).
+- B26 PR #18 was closed as superseded: its commit `328c6f3` reached main through B27.
+- The CI walkthrough screenshots come from run #50 and show the titles from before the renames (reference run); the current names are in `docs/test-catalog.md`.
+- README: the Presentations section no longer names a path in the repo; the deck is kept locally and is not committed.
