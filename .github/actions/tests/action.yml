@@ -13,7 +13,7 @@ description: Environment checks + Playwright UI tests + evidence
 
 inputs:
   scope:
-    description: 'all = every UI test, smoke = only the tests tagged @smoke (login + one CLI test)'
+    description: 'all = every UI test, smoke = only the tests tagged @smoke (login, one CLI test, E2E-1, plus their 2 gate tests)'
     default: all
 
 outputs:

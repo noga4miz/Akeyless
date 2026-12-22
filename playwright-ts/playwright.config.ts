@@ -22,6 +22,10 @@ const defaultScope = { testMatch: new RegExp(`tests/(${PAGE_SPECS})\\.spec\\.ts`
 // If a canary fails, the projects that depend on it do not run (Playwright reports them as "did not run"), so an E2E failure always means a real E2E problem.
 const E2E_GATE = ['builder-setup', 'cli-canary'];
 
+// Smoke run (SMOKE=1, set by scripts/ci-tests.sh): the login projects do NOT wait for the "-pages" projects, otherwise
+// "--grep @smoke" would pull all the pages tests in as dependencies. A normal run (SMOKE unset) keeps the dependency.
+const isSmoke = process.env.SMOKE === '1';
+
 export default defineConfig({
   testDir: '.',
   // Once before all tests: links the CLI profiles into the CLI profile folder; its returned function removes them at the end.
@@ -72,7 +76,7 @@ export default defineConfig({
     ...userNames().map((name) => ({
       name,
       testMatch: /tests\/login\.spec\.ts/,
-      dependencies: [`${name}-pages`],
+      dependencies: isSmoke ? [] : [`${name}-pages`],
       use: { userName: name, screenshot: 'off' as const, trace: 'off' as const },
     })),
     // 4. "<user>-identity": E2E-3 (identity shown in the console == identity reported by the CLI). Read only. The pictures show the

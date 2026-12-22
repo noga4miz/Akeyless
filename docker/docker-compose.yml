@@ -126,6 +126,7 @@ services:
       AKEYLESS_TEST_FOLDER: ${AKEYLESS_TEST_FOLDER:-}
       # Optional test file filter (set by scripts/ci-tests.sh for the smoke run); empty = all tests.
       PW_ARGS: ${PW_ARGS:-}
+      SMOKE: ${SMOKE:-}                   # 1 = smoke run: the login projects do not depend on the pages projects (playwright.config.ts)
     # npm ci = clean install from package-lock.json; no "playwright install" (browsers come from the image).
     # Before the tests: put the CLI on PATH and copy the mounted profiles to where the CLI looks for them
     # (the home folder of the container user, taken from the passwd entry; the CLI ignores $HOME).

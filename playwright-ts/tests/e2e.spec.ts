@@ -8,7 +8,8 @@ import { test } from './fixtures';
 
 // Area: E2E (project "e2e", builder only). The whole assignment flow in one test: create in the UI, check in the UI,
 // check the value in the CLI, delete, prove it is gone. Writes ONLY its own <prefix><ts> with a fake value.
-test('E2E-1 Static Secret (builder): create in the console, check in console, CLI and API, delete, check it is gone', async ({ request, loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
+// MANDATORY requirement from the assignment PDF (end-to-end static secret creation), so it is tagged @smoke and runs in every CI scope.
+test('E2E-1 Static Secret (builder): create in the console, check in console, CLI and API, delete, check it is gone', { tag: '@smoke' }, async ({ request, loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
   await describeTest({
     ids: ['E2E-1'],
     description: 'Creates a Static Secret in the console (fake value), checks the list row and location, reads the value with the CLI (compared in code, shown masked), checks the item exists with the REST API (describe-item), deletes it in the UI, then checks it is gone in the CLI (exit code not 0), in the API (describe-item 404) and in the UI list.',
