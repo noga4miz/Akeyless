@@ -1,6 +1,14 @@
 # Test catalog
 
 GENERATED FILE, do not edit by hand. Regenerate with `npm run catalog` (in `playwright-ts/`); source: `playwright-ts/scripts/gen-test-catalog.mjs`.
+
+> **How to read the numbers.** Different places show different counts; they all come from the same code:
+> - **33 catalog rows** = test cases, the table below (a test that runs for both users is one row).
+> - **46 Playwright results** = the rows, plus the repeated runs (one run per user or per data row), plus the 2 login setups (they log in, they are not test cases).
+> - **22 pytest checks** = the environment checks in `checks/` (not listed in the table; counted with `pytest --collect-only`).
+> - **68 in total** = Playwright results + pytest checks.
+> - Which tests run in CI and which only locally is not known to this generator, so it is not shown here.
+
 It lists every test Playwright knows (`playwright test --list`): 33 rows (a data-driven test is one row per data row). The login setup is not listed.
 
 Title format: `<ID> <Area>: <what is checked>`. Users: `restricted` = the read-only reader key, `builder` = the key that may create and delete.
