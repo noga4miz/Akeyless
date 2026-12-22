@@ -663,3 +663,4 @@ Branch: `akeyless/B5a-users-dynamic-secret` (no commit yet). Status: B5, B5a and
 - Hebrew pages (outside the repo): `ci-walkthrough-he.html`, `agents-system-he.html` (13 agents and models re-checked against the agent files; rules updated: fail-not-skip, CLAUDE.md path, tooling without branch, docs merged straight to main with `[skip ci]`, evidence and CI rows; changelog line), `handoff-2026-12-21.html` and `all.html` (one line at the top: snapshot as of 2026-12-22, not updated), status page (row DOC-2), `docs-review-he.html` (rows 2, 5, 10, 17, 20, 21, 23 marked fixed).
 - B30 owns `docs/test-catalog.md` and `playwright-ts/scripts/*` (catalog counts); not touched here.
 - Not verified: the Hebrew pages were edited but not opened in a browser.
+- DEMO (pipeline scopes demo, will be dropped): docs-only change, not part of the product.
