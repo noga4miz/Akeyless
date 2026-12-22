@@ -24,3 +24,7 @@ Job graph (as in `ci.yml`): `lint` and `scope` start together; `env and tests` w
 Secret protection before commit: `.pre-commit-config.yaml` runs gitleaks (pinned v8.30.1, Docker) on the staged changes at `git commit`. After cloning, run once `pip install pre-commit && pre-commit install` (not installed automatically); the `lint` job runs the same config over the whole history with `scripts/ci-gitleaks.sh`. Rules are in `.gitleaks.toml`. The runtime artifact scan (`ci-secret-scan.sh`) is a separate layer.
 
 Audit (B10.12, pr-reviewer, gitleaks v8.30.1): all refs history (25 commits) 0 leaks, tracked tree 0 leaks. No custom Akeyless rule (the key format is not documented). GitHub side (the user): Settings > Security and quality > Advanced Security: enable Secret Protection and Push protection (free for public repos).
+
+## Docs-only auto-merge
+
+A docs-only PR from this repository is merged automatically by `.github/workflows/docs-automerge.yml` (rule: `scripts/ci-scope.sh` prints `none`, lint green, not a draft, not a `demo` branch, no label `no-automerge`). Everything else needs a human. A push to main that only changes docs does not run CI. If the org policy blocks it: Settings > Actions > General > Workflow permissions > Read and write permissions.
