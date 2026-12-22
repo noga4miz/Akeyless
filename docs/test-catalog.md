@@ -1,6 +1,7 @@
 # Test catalog
 
 GENERATED FILE, do not edit by hand. Regenerate with `npm run catalog` (in `playwright-ts/`); source: `playwright-ts/scripts/gen-test-catalog.mjs`.
+
 > **How to read the numbers.** Different places show different counts; they all come from the same code:
 > - **33 catalog rows** = test cases, the table below (a test that runs for both users is one row).
 > - **46 Playwright results** = the rows, plus the repeated runs (one run per user or per data row), plus the 2 login setups (they log in, they are not test cases).

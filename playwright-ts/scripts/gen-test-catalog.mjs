@@ -76,6 +76,7 @@ const countsNote = `> **How to read the numbers.** Different places show differe
 const md = `# Test catalog
 
 GENERATED FILE, do not edit by hand. Regenerate with \`npm run catalog\` (in \`playwright-ts/\`); source: \`playwright-ts/scripts/gen-test-catalog.mjs\`.
+
 ${countsNote}
 It lists every test Playwright knows (\`playwright test --list\`): ${rows.size} rows (a data-driven test is one row per data row). The login setup is not listed.
 
