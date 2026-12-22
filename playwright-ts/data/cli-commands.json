@@ -6,6 +6,7 @@
       "title": "a valid key returns a token (restricted user)",
       "kind": "Functional",
       "user": "restricted",
+      "smoke": true,
       "exitCode": 0,
       "jsonKeys": [
         "token",

@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Decides WHICH UI tests CI runs. Prints one word on stdout: all | login | none (the reason goes to stderr).
-#   all   = every UI test        login = only the login smoke test (tests/login.spec.ts)       none = skip the tests
-# Rules (any doubt = all):
+# Decides WHICH tests CI runs. Prints one word on stdout: all | smoke | none (the reason goes to stderr).
+#   all   = every test        smoke = only tests tagged @smoke (the login test + one CLI test)       none = skip the tests
+# Rules, checked in this order (any doubt = all):
 #   - run is push to main, or a manual run with scope=all (the default)   -> all
-#   - changed files: any file that is not docs and not under docker/      -> all  (tests, pages, config, scripts, workflows...)
-#   - changed files: only docker/** (plus docs)                           -> login (smoke: does the lab still work?)
-#   - changed files: only docs (*.md, docs/**, pictures, office files)    -> none
 #   - empty or unknown file list, or any error getting it                 -> all
 #   - 300 or more listed paths (the GitHub files API stops at 300: may be cut) -> all
-#   - pictures/PDF/office files count as docs ONLY under docs/ (a png under playwright-ts/ is a test asset -> all)
-#   - the login smoke runs tests/login.spec.ts for the user projects (restricted, builder), NOT the negative wrong-key project
+#   - any path under playwright-ts/tests/ or playwright-ts/data/, or package.json / package-lock.json -> all (tests changed)
+#   - any other file that is not documentation                             -> smoke (general code: pages, config, scripts, docker, workflows)
+#   - only documentation                                                    -> none
+#   - documentation = *.md, LICENSE, and under docs/ only these extensions: md html png jpg jpeg svg pdf pptx docx
+#     (docs/x.mjs or docs/x.json is code -> smoke; a png outside docs/ is a test asset -> smoke)
+#   - mixed list: the strongest word wins (all > smoke > none)
+#   - smoke runs the tests tagged @smoke (scripts/ci-tests.sh): the login test for the user projects (not the negative wrong-key project) and CLI test B19.1-1
 # Usage:
 #   CI:     env EVENT_NAME REF_NAME SCOPE_INPUT PR_NUMBER GITHUB_REPOSITORY GH_TOKEN (the "scope" action sets them)
 #   Local:  git diff --name-only origin/main...HEAD | scripts/ci-scope.sh --stdin
@@ -18,20 +20,21 @@ set -uo pipefail
 
 # classify: reads changed paths on stdin, prints "<scope>|<reason>".
 classify() {
-  local f any=0 n=0 docker=0 docs=0 other=""
+  local f any=0 n=0 tests="" code=""
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     any=1; n=$((n+1))
     case "$f" in
-      *.md|docs/*|LICENSE) docs=1 ;;
-      docker/*) docker=1 ;;
-      *) other="$f" ;;            # keep counting (the 300 limit), but any non-docs, non-docker file means all
+      playwright-ts/tests/*|playwright-ts/data/*|package.json|package-lock.json|*/package.json|*/package-lock.json) tests="$f" ;;
+      *.md|LICENSE) ;;                                                    # documentation
+      docs/*.html|docs/*.png|docs/*.jpg|docs/*.jpeg|docs/*.svg|docs/*.pdf|docs/*.pptx|docs/*.docx) ;;   # documentation (bash * also matches subfolders)
+      *) code="$f" ;;                                                     # keep counting (the 300 limit)
     esac
   done
   if ((n >= 300)); then echo "all|300 or more files listed, the list may be cut (doubt)"; return; fi
   if ((!any)); then echo "all|no changed files found (doubt)"; return; fi
-  if [[ -n "$other" ]]; then echo "all|code or test files changed (for example $other)"; return; fi
-  if ((docker)); then echo "login|only docker/ files changed: login smoke test"; return; fi
+  if [[ -n "$tests" ]]; then echo "all|tests, test data or dependencies changed (for example $tests)"; return; fi
+  if [[ -n "$code" ]]; then echo "smoke|general code changed (for example $code): login test and one CLI test"; return; fi
   echo "none|only documentation changed: tests skipped"
 }
 

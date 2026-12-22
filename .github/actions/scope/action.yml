@@ -1,4 +1,4 @@
-# Local composite action = decide WHICH UI tests run (all | login | none). Topic: test selection.
+# Local composite action = decide WHICH UI tests run (all | smoke | none). Topic: test selection.
 # The rules live in scripts/ci-scope.sh (also runnable locally). Needs the repo checked out first.
 name: scope
 description: Choose the test scope from the changed files
@@ -13,7 +13,7 @@ inputs:
 
 outputs:
   scope:
-    description: 'all, login or none'
+    description: 'all, smoke or none'
     value: ${{ steps.scope.outputs.scope }}
   reason:
     description: 'one line telling why'
