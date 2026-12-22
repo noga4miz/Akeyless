@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Decides WHICH tests CI runs. Prints one word on stdout: all | smoke | none (the reason goes to stderr).
-#   all   = every test        smoke = only tests tagged @smoke (the login test + one CLI test)       none = skip the tests
+#   all   = every test        smoke = only tests tagged @smoke (login for restricted and builder, CLI B19.1-1, E2E-1, plus the 2 gate tests)       none = skip the tests
 # Rules, checked in this order (any doubt = all):
 #   - run is push to main, or a manual run with scope=all (the default)   -> all
 #   - empty or unknown file list, or any error getting it                 -> all
@@ -11,7 +11,7 @@
 #   - documentation = *.md, LICENSE, and under docs/ only these extensions: md html png jpg jpeg svg pdf pptx docx
 #     (docs/x.mjs or docs/x.json is code -> smoke; a png outside docs/ is a test asset -> smoke)
 #   - mixed list: the strongest word wins (all > smoke > none)
-#   - smoke runs the tests tagged @smoke (scripts/ci-tests.sh): the login test for the user projects (not the negative wrong-key project) and CLI test B19.1-1
+#   - smoke runs the tests tagged @smoke (scripts/ci-tests.sh): the login test for the user projects (not the negative wrong-key project), CLI test B19.1-1 and E2E-1 (with its gate tests)
 # Usage:
 #   CI:     env EVENT_NAME REF_NAME SCOPE_INPUT PR_NUMBER GITHUB_REPOSITORY GH_TOKEN (the "scope" action sets them)
 #   Local:  git diff --name-only origin/main...HEAD | scripts/ci-scope.sh --stdin
@@ -34,7 +34,7 @@ classify() {
   if ((n >= 300)); then echo "all|300 or more files listed, the list may be cut (doubt)"; return; fi
   if ((!any)); then echo "all|no changed files found (doubt)"; return; fi
   if [[ -n "$tests" ]]; then echo "all|tests, test data or dependencies changed (for example $tests)"; return; fi
-  if [[ -n "$code" ]]; then echo "smoke|general code changed (for example $code): login test and one CLI test"; return; fi
+  if [[ -n "$code" ]]; then echo "smoke|general code changed (for example $code): login, CLI and E2E-1 smoke tests"; return; fi
   echo "none|only documentation changed: tests skipped"
 }
 
