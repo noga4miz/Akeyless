@@ -49,9 +49,13 @@ const walk = (suite) => {
 };
 report.suites.forEach(walk);
 
+// PDF requirement per test id: the mapping is data/pdf-requirements.json (keys = test IDs; "_comment" is not an ID). Listed = required.
+const pdf = JSON.parse(readFileSync(path.join(root, 'playwright-ts/data/pdf-requirements.json'), 'utf8'));
+const origin = (id) => (id.split(', ').some((one) => Object.hasOwn(pdf, one) && !one.startsWith('_')) ? 'Required by the PDF' : 'Added by us');
+
 const order = ['restricted', 'builder'];
 const users = (set) => [...set].sort((a, b) => order.indexOf(a) - order.indexOf(b)).join(', ');
-const lines = [...rows.entries()].map(([title, r]) => `| ${r.id} | ${title.slice(r.id.length).trim().replaceAll('|', '/')} | \`${r.file}\` | ${users(r.users)} |`);
+const lines = [...rows.entries()].map(([title, r]) => `| ${r.id} | ${title.slice(r.id.length).trim().replaceAll('|', '/')} | \`${r.file}\` | ${users(r.users)} | ${origin(r.id)} |`);
 
 // pytest checks (checks/ folder): counted with "pytest --collect-only" (nothing is run). Python comes from PYTEST_PYTHON,
 // else the lab venv, else python3; if pytest cannot collect, the count is left out instead of guessed.
@@ -83,8 +87,8 @@ It lists every test Playwright knows (\`playwright test --list\`): ${rows.size} 
 Title format: \`<ID> <Area>: <what is checked>\`. Users: \`restricted\` = the read-only reader key, \`builder\` = the key that may create and delete.
 "GATE-CLI" is a gate: the E2E tests start only if this one CLI login test passes.
 
-| ID | What it checks | File | User |
-|---|---|---|---|
+| ID | What it checks | File | User | Origin |
+|---|---|---|---|---|
 ${lines.join('\n')}
 `;
 writeFileSync(path.join(root, 'docs/test-catalog.md'), md);

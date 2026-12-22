@@ -722,3 +722,10 @@ Facts below come from the ci-cd agent and the run pages; nothing was run by this
 - Result: a real run in a clean-state container: 6 passed, about 33 s of test time (reported by the test writer; no new CI run yet, so CI timings for the new scope are not verified).
 - Old numbers stay as history: the demo run 51054127853 (5 m 52 s, 3 smoke tests, 25 results) was measured with the old 3-test smoke. README, `docs/ci-walkthrough.html` and the deck (v12: slides 33, 39, 40, 41 and the notes of slide 40) say 4 tests plus 2 gate tests.
 - Deck: `docs/presentations/Akeyless-Assignment-v12.pptx` (copy of v11, git-ignored; v11 untouched). The Hebrew v11-he deck was not changed.
+
+## 2026-12-22 - PDF-MARKING: tests marked "Required by the PDF" or "Added by us"
+- Branch `akeyless/PDF-required-marking` (not committed). Reason: the assignment PDF required some tests; they must be visible as a requirement, not as tests we invented.
+- Mechanism (one place): `playwright-ts/data/pdf-requirements.json` maps a test ID to the PDF line; `describeTest` in `playwright-ts/utils/allure-meta.ts` reads it and sets the Allure label `requirement`, a tag and the first line of the description. A test with no entry is "Added by us".
+- Required by the PDF: E2E-1 (Task 5b-5d, the mandatory test, also `@smoke`), B8-1.1 and B8-1.5 (Task 5a), B19.4-1 (Task 2, fetch MySecret by CLI with the API key), B19.3-3 (Task 2, role Read + List). Task 4 (Dynamic Secret in `checks/`, `dynamic-secret/`) is also a PDF requirement but is not a Playwright test.
+- Docs: README section "Which tests the PDF required, and which we added"; `docs/tests-explained.html` has a heading box and a "Required by the PDF" badge on the 5 cards; the deck v13 (copy of v12, local, git-ignored) has the marking on the test detail slides.
+- Not done: `docs/test-catalog.md` is generated and has no marking column (the generator is code; a column needs a change in `scripts/gen-test-catalog.mjs`). Not verified: a real Allure report with the new label was not opened by docs.

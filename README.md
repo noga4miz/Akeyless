@@ -65,6 +65,19 @@ On the host, from `playwright-ts/`:
 
 PASSED, FAILED and SKIPPED are different results; SKIPPED is not a pass. The environment checks (pytest `checks/`, Gateway, DB, CLI) run on the host or on the CI runner, NOT inside a container; this is intentional (the checks look at the containers from outside, for example with `docker ps`). Only the Playwright UI tests run in a container.
 
+## Which tests the PDF required, and which we added
+The assignment PDF itself required the tests below. They are not tests we invented. Every other test is "Added by us". The mapping is one file, `playwright-ts/data/pdf-requirements.json` (test ID -> PDF line); `describeTest` in `playwright-ts/utils/allure-meta.ts` reads it and sets the Allure label `requirement`, a tag and the first description line on every test.
+
+| Test ID | PDF line | Marking |
+|---|---|---|
+| E2E-1 | Task 5b-5d: create a static secret in the console with a unique name, assert it in the UI and by CLI/API, clean up (the mandatory test; also in the CI smoke run) | Required by the PDF |
+| B8-1.1, B8-1.5 | Task 5a: authenticate to the console with an API key (login, session, sign out) | Required by the PDF |
+| B19.4-1 | Task 2: fetch the static secret MySecret with the CLI using the API key | Required by the PDF |
+| B19.3-3 | Task 2: access role with Read + List only | Required by the PDF |
+| all other tests in `docs/test-catalog.md` | not asked by the PDF | Added by us |
+
+Task 4 (the Dynamic Secret, `checks/` and `dynamic-secret/`) is also a PDF requirement, but it is not a Playwright test. The generated `docs/test-catalog.md` has no marking column yet (its generator is code, not changed here); the marking is in the Allure report and on `docs/tests-explained.html`.
+
 ## Test users (data/akeyless-users.json)
 One file lists the test users and their type. A "user" here is an API Key auth method plus its Access Role (not a human login). Today: `restricted` (read+list only, exists; auth method `lab-reader`, formerly `Cli`) and `builder` (create/update/delete on items and targets; auth method `lab-builder`, role `lab-builder-role`; verified by CLI on 2026-12-20, see `docs/evidence/api-keys-cli-check.md`). The file holds env variable names, the rules, and a permission matrix (each cell marked verified, expected or TODO: verify). Real Access IDs and Keys are only in the git-ignored `.env` (template `.env.example`), never in this file. The `builder` user is an additional API Key with more permissions than `lab-reader`, for the automation (it is the Gateway container's identity, it created the Target and the Dynamic Secret from the CLI, and it is the user of the Playwright tests that create and delete secrets, for example `tests/e2e.spec.ts`); its role has Read, List and more on Items and Targets and Read, List on Auth Methods and Access Roles. The builder key (API Key auth method `lab-builder` and its role) was created in the console UI by the user; the repo has no CLI command that creates it. It is a builder role, not admin, no test needs admin, and this work added no new GitHub Secret (the two `AKEYLESS_BUILDER_*` Secrets already existed for the Gateway).
 
