@@ -58,6 +58,41 @@
       "by": "text",
       "text": "Sign Out",
       "exact": true
+    },
+    "menuItem": {
+      "by": "text",
+      "text": "{name}",
+      "exact": true
+    },
+    "subClaimsDialog": {
+      "by": "role",
+      "role": "dialog"
+    },
+    "claimKeys": {
+      "by": "css",
+      "selector": "[data-test=\"sub-claims-key-field\"] input"
+    },
+    "claimValues": {
+      "by": "css",
+      "selector": "[data-test=\"sub-claims-value-field\"] input"
+    },
+    "dialogClose": {
+      "by": "role",
+      "role": "button",
+      "name": "Close",
+      "exact": true
+    },
+    "accountSettingsHeading": {
+      "by": "role",
+      "role": "heading",
+      "name": "General Information",
+      "exact": true
+    },
+    "accountBox": {
+      "by": "role",
+      "role": "textbox",
+      "name": "{name}",
+      "exact": true
     }
   },
   "page": {

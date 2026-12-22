@@ -1,10 +1,10 @@
 import form from '../data/static-secret-form.json';
 import { describeTest } from '../utils/allure-meta';
-import { TEST_FOLDER, TEST_FOLDER_SHOWN } from '../utils/test-folder';
+import { TEST_FOLDER } from '../utils/test-folder';
 import { expectedResult } from '../utils/users';
 import { test } from './fixtures';
 
-// Area: Items, the Create Static Secret form (B8.1). B8.1-1 (one test per format) really creates a secret with fake data by
+// Area: Items, the Create Static Secret form (B8.1). B8.1-1 (one test per format: form + Finish + item page; the list row is in E2E-1) really creates a secret with fake data by
 // pressing "Finish" (there is no separate Save step) and the fixture deletes it afterwards, also after a failure.
 // B8.1-2 only looks (read-only by design). B8.1-4 types data and presses Cancel: nothing is created.
 
@@ -13,14 +13,11 @@ function meta(id: string, description: string, story: string, user: string) {
   return describeTest({ ids: [id], description, area: 'Items', kind: 'Functional', story, user });
 }
 
-// The folder of the test objects (utils/test-folder.ts). The Items row shows it without the trailing slash.
-const locationShown = TEST_FOLDER_SHOWN;
-
 // One test per format (like @pytest.mark.parametrize): the logic is written once, the expectations are in the JSON.
 // The restricted user is skipped by expectedResult (it must not create, the refusal is B8.4).
 for (const [format, expected] of Object.entries(form.formats)) {
   test(`B8.1-1 Create form: fill the "${format}" format, press Finish, the secret exists`, async ({ loggedIn, itemsPage, account, secretName, registerSecretCleanup }) => {
-    await meta('B8.1-1', `The create form shows its fields, labels and the "${format}" format controls. With fake data (Name, Location, ${format} data) Finish is enabled; pressing Finish really creates the secret (there is no separate Save step), its page opens and the Items list shows it in the candidate folder. The secret is deleted afterwards.`, 'Create form and Finish', account.userName);
+    await meta('B8.1-1', `The create form shows its fields, labels and the "${format}" format controls. With fake data (Name, Location, ${format} data) Finish is enabled; pressing Finish really creates the secret (there is no separate Save step), its page opens. (The list row, location, CLI value and delete are checked once in E2E-1.) The secret is deleted afterwards.`, 'Create form and Finish', account.userName);
     expectedResult('B8.1-1', account.userName);
 
     registerSecretCleanup(); // before anything is created
@@ -36,11 +33,6 @@ for (const [format, expected] of Object.entries(form.formats)) {
     await itemsPage.expectFinishEnabled();
     await itemsPage.clickFinish();
     await itemsPage.expectItemPageShown(secretName);
-
-    await itemsPage.open();
-    await itemsPage.filterByName(secretName);
-    await itemsPage.expectRowShown(secretName);
-    await itemsPage.expectRowLocation(secretName, locationShown);
   });
 }
 

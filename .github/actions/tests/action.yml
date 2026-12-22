@@ -28,7 +28,7 @@ outputs:
 runs:
   using: composite
   steps:
-    # pytest checks: creates dynamic-secret/.venv; 3 checks that call akeyless.io are deselected.
+    # pytest checks: creates dynamic-secret/.venv; preflight (test_cli_installed) first, then the lab checks; a failed preflight stops the checks (-x).
     - name: Environment checks
       id: checks
       continue-on-error: true   # outcome stays 'failure', the job is turned red by the last step

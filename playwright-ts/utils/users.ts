@@ -1,4 +1,3 @@
-import { test } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import expectedData from '../data/expected-by-user.json';
@@ -6,7 +5,7 @@ import expectedData from '../data/expected-by-user.json';
 // Users and expected results per user. Two small data files, one helper each (like pytest fixtures + a parametrize table).
 //  - Users: data/akeyless-users.json in the REPO ROOT. It stores only the NAMES of the environment variables,
 //    the real values stay in .env / CI secrets. In the container the root data folder is mounted at /data.
-//  - Expected results: playwright-ts/data/expected-by-user.json (test id -> user -> pass | denied | skip).
+//  - Expected results: playwright-ts/data/expected-by-user.json (test id -> user -> pass | denied).
 
 const USERS_FILE = path.resolve(__dirname, '../../data/akeyless-users.json');
 
@@ -34,14 +33,13 @@ export function credentialsOf(user: UserName): { accessId: string; accessKey: st
   return { accessId, accessKey };
 }
 
-type Expected = { result: 'pass' | 'denied' | 'skip'; reason?: string };
+type Expected = { result: 'pass' | 'denied'; reason?: string };
 const expected = expectedData as unknown as Record<string, Record<string, Expected>>;
 
-// What must happen for this test id and user. 'skip' skips the test here (with the reason shown in the report);
-// otherwise the test continues and gets 'pass' (do the action, expect success) or 'denied' (expect the refusal).
+// What must happen for this test id and user: 'pass' (do the action, expect success) or 'denied' (expect the refusal).
+// Tests that do not apply to a user are not listed here and never run for that user (project scoping in playwright.config.ts).
 export function expectedResult(testId: string, user: UserName): 'pass' | 'denied' {
   const entry = expected[testId]?.[user];
   if (!entry) throw new Error(`No expected result for ${testId} / ${user} in data/expected-by-user.json`);
-  test.skip(entry.result === 'skip', entry.reason ?? 'not applicable for this user');
   return entry.result as 'pass' | 'denied';
 }

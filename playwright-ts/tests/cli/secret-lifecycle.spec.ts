@@ -1,7 +1,7 @@
 import { test } from '@playwright/test';
 import commands from '../../data/cli-commands.json';
 import { describeTest } from '../../utils/allure-meta';
-import { cliReady, requireCli, runCli } from '../../utils/cli';
+import { runCli } from '../../utils/cli';
 import { CliCase, runRow } from '../../utils/cli-case';
 import { TEST_FOLDER, TEST_PREFIX } from '../../utils/test-folder';
 
@@ -21,11 +21,10 @@ test(`${lifecycle.id} CLI Items: ${lifecycle.title}`, async () => {
     story: 'CLI secret lifecycle',
     user: 'builder',
   });
-  requireCli('builder');
 
   try {
     for (const step of lifecycle.steps) await runRow(step, ts, `Step: ${step.title}`);
   } finally {
-    if (cliReady('builder')) runCli(['delete-item', '--name', `${TEST_FOLDER}${TEST_PREFIX}${ts}`], 'builder');
+    runCli(['delete-item', '--name', `${TEST_FOLDER}${TEST_PREFIX}${ts}`], 'builder');
   }
 });

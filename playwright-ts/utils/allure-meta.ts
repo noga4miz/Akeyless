@@ -1,4 +1,5 @@
 import * as allure from 'allure-js-commons';
+import connections from '../data/connections.json';
 
 // Fills the Allure fields of one test in ONE call (the test body stays short).
 // Never pass a secret here: description, labels and parameters are written into the report.
@@ -35,6 +36,8 @@ export async function describeTest(meta: {
   await allure.feature(meta.area);
   await allure.story(meta.story);
   await allure.severity(meta.severity ?? 'normal');
-  const parameters = meta.user ? { user: meta.user, ...meta.parameters } : meta.parameters ?? {};
+  // Where this stage connects (data/connections.json, the one place): local Gateway console and/or Akeyless cloud API.
+  const connectsTo = { 'connects to': connections[meta.stage ?? 'UI'] };
+  const parameters = { ...(meta.user ? { user: meta.user } : {}), ...connectsTo, ...meta.parameters };
   for (const [name, value] of Object.entries(parameters)) await allure.parameter(name, value);
 }

@@ -1,5 +1,5 @@
 {
-  "_comment": "Expected result per test id and per user (project). 'pass' = the test must succeed; 'denied' = the user must be refused (the test asserts the refusal, it is NOT skipped); 'skip' = not applicable for this user, with a reason. User names are the keys of data/akeyless-users.json in the repo root. Read only by utils/users.ts (expectedResult). A test id missing here is an error, so every new test must be listed.",
+  "_comment": "Expected result per test id and per user (project). 'pass' = the test must succeed; 'denied' = the user must be refused (the test asserts the refusal). A test that does not apply to a user is not listed for that user and is not run for it (see the per-user test scope in playwright.config.ts); nothing is skipped. User names are the keys of data/akeyless-users.json in the repo root. Read only by utils/users.ts (expectedResult). A test id missing here is an error, so every new test must be listed.",
   "B8-1.1": {
     "restricted": {
       "result": "pass"
@@ -50,10 +50,6 @@
     }
   },
   "B8.1-1": {
-    "restricted": {
-      "result": "skip",
-      "reason": "the restricted user must not create items; the refusal is tested in B8.4"
-    },
     "builder": {
       "result": "pass"
     }
@@ -75,10 +71,6 @@
     }
   },
   "E2E-1": {
-    "restricted": {
-      "result": "skip",
-      "reason": "the restricted user must not create items; the e2e project runs the builder only"
-    },
     "builder": {
       "result": "pass"
     }
@@ -86,10 +78,22 @@
   "B8.4-1": {
     "restricted": {
       "result": "denied"
+    }
+  },
+  "E2E-3.1": {
+    "restricted": {
+      "result": "pass"
     },
     "builder": {
-      "result": "skip",
-      "reason": "the builder user may create; that is B8.1-1"
+      "result": "pass"
+    }
+  },
+  "E2E-3.2": {
+    "restricted": {
+      "result": "pass"
+    },
+    "builder": {
+      "result": "pass"
     }
   }
 }

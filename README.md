@@ -64,23 +64,23 @@ On the host, from `playwright-ts/`:
 PASSED, FAILED and SKIPPED are different results; SKIPPED is not a pass.
 
 ## Test users (data/akeyless-users.json)
-One file lists the test users and their type. A "user" here is an API Key auth method plus its Access Role (not a human login). Today: `restricted` (read+list only, exists; auth method `lab-reader`, formerly `Cli`) and `builder` (create/update/delete on items and targets; auth method `lab-builder`, role `lab-builder-role`; verified by CLI on 2026-12-20, see `docs/evidence/api-keys-cli-check.md`). The file holds env variable names, the rules, and a permission matrix (each cell marked verified, expected or TODO: verify). Real Access IDs and Keys are only in the git-ignored `.env` (template `.env.example`), never in this file.
+One file lists the test users and their type. A "user" here is an API Key auth method plus its Access Role (not a human login). Today: `restricted` (read+list only, exists; auth method `lab-reader`, formerly `Cli`) and `builder` (create/update/delete on items and targets; auth method `lab-builder`, role `lab-builder-role`; verified by CLI on 2026-12-20, see `docs/evidence/api-keys-cli-check.md`). The file holds env variable names, the rules, and a permission matrix (each cell marked verified, expected or TODO: verify). Real Access IDs and Keys are only in the git-ignored `.env` (template `.env.example`), never in this file. The `builder` user is an additional API Key with more permissions than `lab-reader`, for the automation (it is the Gateway container's identity, it created the Target and the Dynamic Secret from the CLI, and it is the user of the Playwright tests that create and delete secrets, for example `tests/e2e.spec.ts`); its role has Read, List and more on Items and Targets and Read, List on Auth Methods and Access Roles. It is a builder role, not admin, no test needs admin, and this work added no new GitHub Secret (the two `AKEYLESS_BUILDER_*` Secrets already existed for the Gateway).
 
 ## Authentication of the UI tests, and its limits
 - The tests log in to the Gateway console with an **API Key** on the **Access Key** tab (Access ID + Access Key from `.env` or from CI secrets). An API Key has no 2FA, so the login can be automated and can run in CI.
-- There is no saved login state (B16): every UI test logs in by itself with the key of its user (one Playwright project per user, `restricted` and `builder`), because Sign Out ends the token on the server.
+- Shared login (B24, supersedes the B16 "no saved login state" decision): per user, a `<user>-setup` project logs in once and saves `playwright-ts/auth/<user>.json` (git-ignored, in `.dockerignore`; the token sits in localStorage, so treat the file as a secret). The `<user>-pages` projects load it; `login.spec` runs last in a fresh context, so Sign Out cannot break the others. If a saved state is missing, the `loggedIn` fixture falls back to a typed login with masked values.
 - Limits:
   - The Email tab (email + password) fails for an API Key; do not use it.
   - The session expires, so every run logs in again.
   - The per-user tests record no automatic trace or screenshot, because they type the key; their step pictures mask the credential fields.
-  - A missing or empty key variable of a user fails the test with a message naming the variable (an open decision: fail or skip).
+  - A missing or empty key variable of a user fails the test with a message naming the variable (decided in PIPE-DESIGN: fail, never skip).
 - **Open decision (for the user):** the assignment text says "SaaS console" (console.akeyless.io). Our tests run against the local **Gateway console** (`http://127.0.0.1:8000/console`, Gateway 5.9.0). `BASE_URL` is a parameter, so it can change. Whether console.akeyless.io accepts API-key login: TODO: verify. GitHub OIDC login is the other method the assignment names; it was not used.
 
 ## Status against the assignment (2026-12-20)
 
 | Assignment item | Status | Where |
 |---|---|---|
-| Task 1: console tour (auth methods, access roles, kinds of secrets) | done by the user; no screens kept in the repo yet | |
+| Task 1: console tour (auth methods, access roles, kinds of secrets) | done by the user; three console screens kept (2026-12-22); the New dialogs with all types are not captured yet | `docs/evidence/console-*.png` |
 | Task 2: `MySecret`, API Key, Access Role Read+List, CLI fetch | done | journal "Earlier tasks" |
 | Task 3: Gateway in Docker (`:8000/console`) | done, login verified | `docker/`, journal B3 |
 | Task 4: Postgres, Target, Dynamic Secret, fetch by script | done (2026-12-20): Target and Dynamic Secret created with the builder key, reader fetched it by script, temporary user proved in the DB and expired after the TTL. CI fetch not done (B11) | journal "B5a final", `docs/evidence/dynamic-secret-run.md` |
@@ -121,8 +121,19 @@ Change made, with explicit approval, using the reader token on the local Gateway
 | `api-keys-cli-check.raw.txt` | Redacted raw output behind that table |
 | `gateway-allowed-access-help.md` | Local `--help` text of the four `gateway-*-allowed-access` commands (CLI 1.158.0) |
 | `dynamic-secret-run.md` | The runs: 401, 403, then the final success (create, reader fetch, DB proof, expiry) |
+| `console-static-secret-mysecret.png` | Items list and the static secret `MySecret`, General tab (value hidden) |
+| `console-auth-method-lab-reader.png`, `console-auth-method-lab-builder.png` | Users & Auth Methods: both API Key auth methods (Access IDs masked) |
+| `console-access-role-static-secret-lab-reader.png` | Reader role: Items, Read + List, recursive |
+| `console-access-role-lab-builder.png` | Builder role ("Role lab builder role"): Items and Targets (Read, List, +3), Auth Methods and Access Roles (Read, List) |
+| `console-dynamic-secret-general.png`, `console-dynamic-secret-permissions.png` | Dynamic Secret `lab-postgres-dynamic`: General tab (status Connected) and Permissions tab (statements, TTL 2 min, password length 20) |
+| `cli-1-install-and-first-profile.png` to `cli-4-get-secret-value-run-masked.png` | CLI story in run order: install and first-run profile (Access ID masked), `akeyless -h`, `get-secret-value -h`, the fetch (returned value masked) |
+| `allure-overview-pr18.png`, `allure-cli-describe-item.png` | Allure report of the CI run for PR 18 (overview) and one CLI test open (item ids covered) |
+| `ci-actions-graph.png` | GitHub Actions run page: the job graph of the CI workflow (real screenshot) |
+| `docker-ps-gateway-postgres.png` | `docker ps` of the lab: Gateway and Postgres containers (container ids covered) |
+| `allure-ui-gateways-page-restricted.png` | Allure, test B21-4.1 for the restricted (reader) user: the lab gateway is NOT shown as Healthy and the test expects exactly that (cause unverified, TODO: verify; gateway ids covered) |
+| `../ci-walkthrough-img/` (13 pictures) and `../ci-walkthrough.html` | Internal CI walkthrough page of run 50987976842: `ci-01`, `ci-08` to `ci-13` are real screenshots; `ci-02` to `ci-07` are rendered from the job log (yellow banner) because GitHub shows logs only to signed-in users |
 
-No file in `docs/evidence/` contains a key or a secret value. Not in the repo yet: Task 1 console tour screens, Gateway login and `docker ps`, Target and Dynamic Secret in the console, an HTML report of the B8 run.
+No file in `docs/evidence/` contains a key or a secret value. Console screens were added on 2026-12-22 (rows above). Still not in the repo: the Auth Methods > New and Items > New dialogs that list every type (Task 1), Gateway login at `:8000/console` and `docker ps`, the Targets page in the console, an HTML report of the B8 run. The original screenshot of the CLI fetch showed the secret value; only the masked copy is kept.
 
 ## CI (GitHub Actions)
 
@@ -149,7 +160,7 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 1. `lint` (`lint.yml`, no secrets): the gitleaks action scans the git history for secrets (`.gitleaks.toml`); `scripts/ci-lint.sh` checks the YAML, the Compose file, the TypeScript types and the Python syntax.
 2. `env and tests` (one runner, runs after `lint`):
    - Environment (action `.github/actions/env`, `scripts/ci-env-up.sh`): the secrets guard (on a pull request, missing Secrets make the job red; on a manual run or a push, a "SKIPPED (not passed)" notice and green), the `.env` file, Docker Compose up (Akeyless Gateway and Postgres, the same compose file as locally; the Gateway connects out to Akeyless SaaS with an API key), and the Akeyless CLI install.
-   - Tests (action `.github/actions/tests`): pytest `checks/` (three checks that call akeyless.io from the runner are deselected for now), the Playwright UI tests in a container against the local Gateway console (`:8000/console`, API key login), and the nested evidence: stage the raw Allure results, secret scan (`scripts/ci-secret-scan.sh`), uploads. A found Secret value makes the run red and nothing is uploaded or published. The action always ends green and returns outputs, including `failed`.
+   - Tests (action `.github/actions/tests`): pytest `checks/` (`pytest -x`, `test_cli_installed` first; the three checks that called akeyless.io were deleted, see PIPE-DESIGN in the journal; such tests should also exist against Akeyless's own account/server, not done because they need a real profile and must not run in CI, so CI has no coverage of the SDK static fetch), the Playwright UI tests in a container against the local Gateway console (`:8000/console`, API key login), and the nested evidence: stage the raw Allure results, secret scan (`scripts/ci-secret-scan.sh`), uploads. A found Secret value makes the run red and nothing is uploaded or published. The action always ends green and returns outputs, including `failed`.
    - "Fail when tests failed" (plain step in `ci.yml`): turns the job red when the output `failed` says so, so `clean` stays available after failed tests and the report still gets built.
    - Environment down (`always()` once checkout succeeded; containers and volumes removed, the CI-written `.env` deleted). On failure it also uploads the lab logs (input `job-status`).
 3. `allure` (no lab; calls the reusable `allure.yml`, only when ready and `clean`):
@@ -158,7 +169,7 @@ One YAML per topic. `.github/workflows/ci.yml` is a short main on one runner (tr
 
 **Secrets and Variables** (names only; values are set in GitHub > Settings, never in the repo)
 - Secrets: `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY` (the UI tests), `AKEYLESS_BUILDER_ACCESS_ID`, `AKEYLESS_BUILDER_ACCESS_KEY` (the Gateway), `POSTGRES_PASSWORD`.
-- Variables: `POSTGRES_DB`, `POSTGRES_USER`, `AKEYLESS_ITEM_NAME`, `GATEWAY_TAG` (a pinned version such as `5.9.0`; `latest` is refused). Optional: `CLUSTER_NAME` (default `ci-lab`).
+- Variables: `POSTGRES_DB`, `POSTGRES_USER`, `GATEWAY_TAG` (a pinned version such as `5.9.0`; `latest` is refused). Also required: `AKEYLESS_TEST_FOLDER` (folder for UI-test objects; object names live in `data/lab-objects.json`, not in CI). Optional: `CLUSTER_NAME` (default `ci-lab`).
 
 **Where to see the results**
 - The run page (Actions > the CI run) shows the Job Summary table. The "button" to the report is the `allure-report` environment link in the `publish report` job box: `https://<owner>.github.io/<repo>/runs/<run_id>/` (the owner comes from `github.repository_owner`).

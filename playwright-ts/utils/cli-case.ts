@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { expect } from '@playwright/test';
 import { describeTest } from './allure-meta';
-import { parseJson, requireCli, runCliStep } from './cli';
+import { parseJson, runCliStep } from './cli';
 import { TEST_FOLDER, TEST_PREFIX } from './test-folder';
 
 // One CLI test case = one row of data/cli-commands.json. This is the ONE place that runs a row (like a parametrized pytest body):
@@ -63,6 +63,5 @@ export async function runCase(c: CliCase, ts = Date.now()) {
     story: c.story,
     user: c.profile,
   });
-  requireCli(c.profile);
   await runRow(c, ts);
 }

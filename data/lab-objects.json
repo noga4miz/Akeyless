@@ -1,0 +1,5 @@
+{
+  "_comment": "Names of the lab objects. The folder comes from env AKEYLESS_TEST_FOLDER; full path = folder + name.",
+  "staticSecret": "MySecret",
+  "dynamicSecret": "lab-postgres-dynamic"
+}

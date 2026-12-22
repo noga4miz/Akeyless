@@ -93,7 +93,7 @@ jobs:
           postgres-db: ${{ vars.POSTGRES_DB }}
           postgres-user: ${{ vars.POSTGRES_USER }}
           gateway-tag: ${{ vars.GATEWAY_TAG }}              # pinned image tag, required
-          akeyless-item-name: ${{ vars.AKEYLESS_ITEM_NAME }}
+          akeyless-test-folder: ${{ vars.AKEYLESS_TEST_FOLDER }}   # required (GitHub Variable)
           # Own cluster name for CI, different from the local one.
           # TODO: verify gateway behavior when the same Access ID + cluster name re-registers each run
           cluster-name: ${{ vars.CLUSTER_NAME || 'ci-lab' }}

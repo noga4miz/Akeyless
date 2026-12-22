@@ -110,7 +110,7 @@ services:
       AKEYLESS_CLI_NON_INTERACTIVE: "true"
       # Inside a container 127.0.0.1 is the container itself: reach the gateway by its service name.
       BASE_URL: http://gateway:8000
-      # B8.3: where the UI tests find the CLI binary and its profiles (the mount above); without it the CLI test skips.
+      # B8.3: where the UI tests find the CLI binary and its profiles (the mount above).
       AKEYLESS_TOOLS_DIR: /opt/tools
       # Only the login values of the two test users (from ../.env or CI secrets), not the whole .env.
       # No ":?" guard here: compose reads the whole file, so it would break "up -d" without the tests profile.
@@ -120,9 +120,9 @@ services:
       # B16: the second user ("builder"), same variable names as data/akeyless-users.json.
       AKEYLESS_BUILDER_ACCESS_ID: ${AKEYLESS_BUILDER_ACCESS_ID:-}
       AKEYLESS_BUILDER_ACCESS_KEY: ${AKEYLESS_BUILDER_ACCESS_KEY:-}
-      # B19.8: GitHub sets CI=true on the runner; passing it makes the CLI tests FAIL (not skip) when the CLI or a key is missing.
+      # GitHub sets CI=true on the runner; CI also turns on retries in playwright.config.ts.
       CI: ${CI:-}
-      # B19.9a: optional Akeyless folder for the test secrets (not a secret); empty keeps the default in playwright-ts/utils/test-folder.ts.
+      # B19.9a/B27: Akeyless folder for the test secrets (not a secret). REQUIRED, no default in git: if it is empty the test preflight (globalSetup) fails with a clear message. Kept as ${VAR:-} so `docker compose config` still parses without it.
       AKEYLESS_TEST_FOLDER: ${AKEYLESS_TEST_FOLDER:-}
       # Optional test file filter (set by scripts/ci-tests.sh for the login smoke run); empty = all tests.
       PW_ARGS: ${PW_ARGS:-}
@@ -130,7 +130,7 @@ services:
     # Before the tests: put the CLI on PATH and copy the mounted profiles to where the CLI looks for them
     # (the home folder of the container user, taken from the passwd entry; the CLI ignores $HOME).
     # Profiles are mode 600 owned by the host user; this service runs as HOST_UID:HOST_GID (the same user), so it can read them.
-    # No .tools folder = CLI checks are skipped by the tests. A folder that cannot be copied = a loud WARN here, not silence.
+    # No .tools folder = the preflight (globalSetup) fails the run. A folder that cannot be copied = a loud WARN here, not silence.
     # Note: when the keys are missing, install-akeyless-cli.sh SKIPs the profiles and exits 0; the CI guard and the
     # profile checks in the tests cover that case.
     command:
@@ -138,7 +138,7 @@ services:
       - -c
       - |
         export PATH="/opt/tools/bin:$$PATH"
-        [ -x /opt/tools/bin/akeyless ] || echo "WARN: /opt/tools/bin/akeyless is missing (rebuild the image: docker compose ... build playwright); CLI checks will fail or skip"
+        [ -x /opt/tools/bin/akeyless ] || echo "WARN: /opt/tools/bin/akeyless is missing (rebuild the image: docker compose ... build playwright); CLI checks will fail"
         CLI_HOME="$$(getent passwd "$$(id -u)" | cut -d: -f6)"
         if [ -d /opt/tools/profiles ]; then
           mkdir -p "$$CLI_HOME/.akeyless" && cp -r /opt/tools/profiles "$$CLI_HOME/.akeyless/" \

@@ -11,7 +11,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # Run the guard with its own output file, so this script can read "ready" (and still pass it on to the caller).
 guard_out="$(mktemp)"
 GITHUB_OUTPUT="$guard_out" ./scripts/ci-guard.sh AKEYLESS_ACCESS_ID AKEYLESS_ACCESS_KEY AKEYLESS_BUILDER_ACCESS_ID \
-  AKEYLESS_BUILDER_ACCESS_KEY POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER GATEWAY_TAG AKEYLESS_ITEM_NAME
+  AKEYLESS_BUILDER_ACCESS_KEY POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER GATEWAY_TAG AKEYLESS_TEST_FOLDER
 guard_rc=$?
 cat "$guard_out" >>"${GITHUB_OUTPUT:-/dev/stdout}"
 ready=false; grep -qx 'ready=true' "$guard_out" && ready=true

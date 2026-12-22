@@ -1,6 +1,6 @@
 import { test } from '@playwright/test';
 import commands from '../../data/cli-commands.json';
-import { cliReady, runCliStep } from '../../utils/cli';
+import { runCliStep } from '../../utils/cli';
 import { CliCase, runCase } from '../../utils/cli-case';
 import { TEST_FOLDER, TEST_PREFIX } from '../../utils/test-folder';
 
@@ -13,10 +13,8 @@ for (const c of commands.permissions as CliCase[]) {
     try {
       await runCase(c, ts);
     } finally {
-      if (cliReady('builder')) {
-        // Deleting a name that does not exist just returns an error: harmless. The result is not asserted.
-        await runCliStep('Cleanup: delete the test name with the builder profile (it should not exist)', ['delete-item', '--name', `${TEST_FOLDER}${TEST_PREFIX}${ts}`], 'nothing to delete (exit code 1 is fine)', 'builder');
-      }
+      // Deleting a name that does not exist just returns an error: harmless. The result is not asserted.
+      await runCliStep('Cleanup: delete the test name with the builder profile (it should not exist)', ['delete-item', '--name', `${TEST_FOLDER}${TEST_PREFIX}${ts}`], 'nothing to delete (exit code 1 is fine)', 'builder');
     }
   });
 }

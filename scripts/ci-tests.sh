@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # HOST_UID/GID keep the mounted folder writable (the runner user is probably not uid 1000).
 HOST_UID="$(id -u)"; HOST_GID="$(id -g)"
 export HOST_UID HOST_GID
-# SCOPE (from scripts/ci-scope.sh): all = every test (UI projects and the CLI project "cli"), login = only the login smoke test.
+# SCOPE (from scripts/ci-scope.sh): all = every test (UI projects and the CLI project "cli" and the canary project "cli-canary"), login = only the login smoke test.
 # PW_ARGS reaches the container command through docker-compose.yml (environment + "npx playwright test $PW_ARGS").
 case "${SCOPE:-all}" in
   login) PW_ARGS="tests/login.spec.ts" ;;

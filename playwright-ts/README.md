@@ -5,7 +5,7 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 ## Layout
 | Path | Purpose |
 |---|---|
-| `data/expected-by-user.json` | Expected result per test id and user: pass / denied / skip |
+| `data/expected-by-user.json` | Expected result per test id and user: pass / denied |
 | `data/invalid-credentials.json` | FAKE values for the wrong-key test |
 | `utils/users.ts` | Reads users (names of env variables) from `../data/akeyless-users.json` and the expected results |
 | `utils/allure-meta.ts` | Allure fields and the report tree (2. UI > area > group), set centrally |
@@ -15,6 +15,7 @@ Playwright (TypeScript) tests that log in to the Akeyless Gateway console with a
 | `tests/login.spec.ts` | Functional, once per user (project `restricted`, `builder`): B8-1.1 + B8-1.5 login, session persists, Sign Out (one login-flow test) |
 | `tests/login-negative.spec.ts` | Negative, once (project `negative`): B8-1.2 wrong key, B8-1.3 empty fields, B8-1.4 protected page without a session |
 | `tests/e2e.spec.ts` | E2E, builder only (project `e2e`, depends on `builder-setup`): E2E-1 create a Static Secret in the console, verify in UI and CLI, delete, verify gone. Run: `npx playwright test --project=e2e` |
+| `tests/e2e-identity.spec.ts` | E2E, read only, per user (projects `restricted-identity`, `builder-identity`): E2E-3.1 Access ID in the avatar menu == Sub Claims == CLI `describe-sub-claims` == `.env`; E2E-3.2 Account ID on the Account Info page == CLI `get-account-settings`. CLI profile per user: `data/identity.json`. Automatic screenshot/trace/video are off (private values); masked step pictures only. Run: `npx playwright test --project=restricted-identity --project=builder-identity` |
 | `tests/navigation.spec.ts` | Per user (projects `restricted-pages`, `builder-pages`): B20-2.1 side-menu links, data-driven from `data/navigation.json` |
 | `tests/items.spec.ts` | Per user: B22-3.3 Filter by name, B22-3.4 New menu lists the 12 item types (read only) |
 | `tests/gateways.spec.ts` | Per user: B21-4.1 the lab gateway is Healthy (the reader key sees it only as Inactive: expected `denied`) |
@@ -45,14 +46,23 @@ docker compose --env-file ../.env --profile tests run --rm playwright
 ## Auth notes and limits
 - Login uses the **Access Key** tab (API key), so there is no 2FA and it can run in CI.
 - The Email tab fails; do not use it.
-- There is no saved login state: Sign Out ends the token on the server, so every test logs in by itself. If a later area (items, gateway) needs a logged-in start, add one setup project per user then.
+- Shared login (B24, supersedes the B16 "no saved login state" decision): per user, a `<user>-setup` project logs in once and saves `auth/<user>.json` (git-ignored, in `.dockerignore`; the token sits in localStorage, so treat the file as a secret). The `<user>-pages` projects load it; `login.spec` runs last in a fresh context, so Sign Out cannot break the others. If a saved state is missing, the `loggedIn` fixture falls back to a typed login with masked values.
 - Trace and screenshot are off in the user projects, so the typed key and the Access ID in the avatar menu are never recorded.
-- Adding a test: add its id to `data/expected-by-user.json` for every user, call `expectedResult(id, account.userName)` and `describeTest(...)`. A permission check uses `denied`, not `skip`.
+- Adding a test: add its id to `data/expected-by-user.json` for every user, call `expectedResult(id, account.userName)` and `describeTest(...)`. A permission check uses `denied`; a test that does not apply to a user is left out of that user's project in `playwright.config.ts` (`pagesScope`), never skipped. E2E projects wait for two gates: `builder-setup` (UI) and `cli-canary` (CLI); `globalSetup` fails the run when the CLI or a profile is missing.
 
 ## Screenshots (test evidence)
 - Every test of the `negative` project saves a screenshot at the end: `test-results/<test-folder>/test-finished-1.png`. The same image is attached in the HTML report (`npm run report`, open the test, see the screenshot attachment).
 - Video is off (screenshots take less space).
 - The per-user tests have automatic trace, screenshot and video off, because they type the Access Key; they take masked step pictures with `evidence()` (`utils/evidence.ts`) instead.
+
+## Where the tests connect
+One mapping, `data/connections.json` (shown in every Allure test as the parameter `connects to`):
+
+| Stage | Tests | Connects to |
+|---|---|---|
+| UI | `login`, `navigation`, `items*`, `gateways`, negative | the LOCAL Gateway console: host `http://127.0.0.1:8000`, container `http://gateway:8000` (`BASE_URL`) |
+| CLI | `tests/cli/*.spec.ts` | the Akeyless cloud API: the profiles in `.tools/profiles` have an empty `gateway_url`, so the CLI uses its default endpoint (TODO: verify the exact URL in the docs) |
+| E2E | `e2e.spec.ts`, `e2e-identity.spec.ts` | both: the UI part on the local Gateway console, the CLI part on the cloud API (same account) |
 
 ## Headed, headless, trace and parameters (B9)
 - `npm test` runs headless (also in CI). `npm run test:headed` shows the browser. WSL has no display, so headed was proven with `xvfb-run -a npm run test:headed -- --project=negative` (4 passed). The user agent differs: `HeadlessChrome/161` headless, `Chrome/161` headed.

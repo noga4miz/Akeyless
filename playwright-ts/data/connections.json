@@ -1,0 +1,6 @@
+{
+  "_comment": "Where each report stage connects (one place; shown as the Allure parameter 'connects to' by utils/allure-meta.ts, and in README.md). UI = the browser opens the LOCAL Gateway console (host: http://127.0.0.1:8000, container: http://gateway:8000, from BASE_URL). CLI = the Akeyless CLI, profiles have an empty gateway_url, so it uses the CLI default API endpoint (the Akeyless cloud, public API; TODO: verify the exact URL in the docs). E2E = both.",
+  "UI": "local Gateway console (127.0.0.1:8000, in the container gateway:8000)",
+  "CLI": "Akeyless cloud API (CLI default endpoint)",
+  "E2E": "local Gateway console (UI part) + Akeyless cloud API (CLI part)"
+}

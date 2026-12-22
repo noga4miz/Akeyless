@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { credentialsOf, UserName } from './users';
 
 // The Akeyless CLI as a SECOND, UI-independent check (B8.3). The one place that runs the CLI (like run_logged in checks/).
 // runCli never throws: tests assert on code / stdout / stderr. Same tools folder as the Python checks:
@@ -12,29 +11,6 @@ const TOOLS = process.env.AKEYLESS_TOOLS_DIR || path.resolve(__dirname, '../../.
 const CLI = path.join(TOOLS, 'bin/akeyless');
 
 export const MASK = '********';
-
-// True when the CLI binary (and, if a profile is named, its profile file) exists; tests skip when this is false.
-export function cliReady(profile?: string): boolean {
-  return fs.existsSync(CLI) && (!profile || fs.existsSync(path.join(TOOLS, 'profiles', `${profile}.toml`)));
-}
-
-// Start of every CLI test: locally a missing CLI skips the test; on CI (variable CI set) it FAILS, so a broken setup is never hidden by a skip.
-export function requireCli(profile?: string) {
-  const ok = cliReady(profile);
-  if (process.env.CI) test.expect(ok, 'the Akeyless CLI (or its profile) is missing: run scripts/install-akeyless-cli.sh').toBe(true);
-  else test.skip(!ok, 'the Akeyless CLI or its profile is missing (run scripts/install-akeyless-cli.sh)');
-}
-
-// The Access ID and Key of a user for the CLI. Locally missing keys skip the test; on CI they fail it (credentialsOf names the variable).
-export function cliCredentials(user: UserName): { accessId: string; accessKey: string } {
-  try {
-    return credentialsOf(user);
-  } catch (e) {
-    if (process.env.CI) throw e;
-    test.skip(true, (e as Error).message);
-    throw e; // not reached: skip stops the test
-  }
-}
 
 // Same idea as mask() in checks/cli_helper.py: every env value whose NAME ends in KEY/PASSWORD/SECRET/TOKEN/ACCESS_ID is hidden.
 export function maskSecrets(text: string, extra: string[] = []): string {
@@ -77,6 +53,17 @@ export function linkProfiles(): () => void {
   };
 }
 
+// Preflight (called by globalSetup after linkProfiles): the CLI binary and every needed profile must exist.
+// It FAILS LOUDLY with one clear message, never skips: a missing CLI is a broken setup, not a reason to hide tests.
+export function assertCliInstalled(profiles: string[]) {
+  const problems: string[] = [];
+  if (!fs.existsSync(CLI)) problems.push(`the Akeyless CLI is missing at ${CLI}`);
+  for (const p of profiles) {
+    if (!fs.existsSync(path.join(PROFILE_DIR, `${p}.toml`))) problems.push(`the CLI profile "${p}" is missing in ${PROFILE_DIR}`);
+  }
+  if (problems.length) throw new Error(`CLI preflight failed: ${problems.join('; ')}. Run scripts/install-akeyless-cli.sh (or set AKEYLESS_TOOLS_DIR).`);
+}
+
 export type CliResult = { code: number; stdout: string; stderr: string };
 
 // Runs the CLI (the profile links are made by linkProfiles, this function only reads). Never throws.
@@ -99,8 +86,9 @@ export function parseJson(text: string): Record<string, unknown> {
   }
 }
 
-// Commands whose output IS a secret value: only the length is ever shown (same list idea as VALUE_COMMANDS in checks/cli_helper.py).
-const VALUE_COMMANDS = ['get-secret-value', 'get-dynamic-secret-value', 'get-value'];
+// Commands whose output IS a secret value (or personal data: get-account-settings prints email, phone, address): only the length is ever shown
+// (same list idea as VALUE_COMMANDS in checks/cli_helper.py).
+const VALUE_COMMANDS = ['get-secret-value', 'get-dynamic-secret-value', 'get-value', 'get-account-settings'];
 
 // Hides secrets in text for the report: env secret values, the value after --access-id/--access-key/--token flags,
 // and JSON fields named token/key/secret/password (the "auth" output).
