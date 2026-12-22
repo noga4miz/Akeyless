@@ -1,5 +1,6 @@
 import * as allure from 'allure-js-commons';
 import connections from '../data/connections.json';
+import pdfRequirements from '../data/pdf-requirements.json';
 
 // Fills the Allure fields of one test in ONE call (the test body stays short).
 // Never pass a secret here: description, labels and parameters are written into the report.
@@ -29,7 +30,13 @@ export async function describeTest(meta: {
   parameters?: Record<string, string>;
 }) {
   for (const id of meta.ids) await allure.tag(id);
-  await allure.description(meta.description);
+  // Requirement label (the one mechanism): a test is 'Required by the PDF' if any of its ids is in data/pdf-requirements.json,
+  // otherwise 'Added by us'. Shown as the Allure label 'requirement', a tag, and the first line of the description.
+  const pdfLines = (meta.ids as string[]).map((id) => (pdfRequirements as Record<string, string>)[id]).filter(Boolean);
+  const requirement = pdfLines.length > 0 ? 'Required by the PDF' : 'Added by us';
+  await allure.label('requirement', requirement);
+  await allure.tag(requirement);
+  await allure.description(`${requirement}${pdfLines.length > 0 ? ` (${pdfLines[0]})` : ''}\n\n${meta.description}`);
   await allure.parentSuite(STAGES[meta.stage ?? 'UI'].parentSuite);
   await allure.suite(meta.area);
   await allure.subSuite(meta.user ? `${meta.kind}: user ${meta.user}` : meta.kind);
