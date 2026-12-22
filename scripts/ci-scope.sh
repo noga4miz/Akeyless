@@ -13,7 +13,7 @@
 # Usage:
 #   CI:     env EVENT_NAME REF_NAME SCOPE_INPUT PR_NUMBER GITHUB_REPOSITORY GH_TOKEN (the "scope" action sets them)
 #   Local:  git diff --name-only origin/main...HEAD | scripts/ci-scope.sh --stdin
-# On CI it also writes scope= and reason= to $GITHUB_OUTPUT and a line to the job summary.
+# On CI it also writes scope= and reason= to $GITHUB_OUTPUT (no job summary text).
 set -uo pipefail
 
 # classify: reads changed paths on stdin, prints "<scope>|<reason>".
@@ -57,5 +57,5 @@ if [[ "${1:-}" == "--stdin" ]]; then result="$(classify)"; else result="$(decide
 scope="${result%%|*}"; reason="${result#*|}"
 echo "scope=$scope reason=$reason" >&2
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then printf 'scope=%s\nreason=%s\n' "$scope" "$reason" >>"$GITHUB_OUTPUT"; fi
-if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then printf '### Test scope: %s\n%s\n' "$scope" "$reason" >>"$GITHUB_STEP_SUMMARY"; fi
+# No job-summary text on purpose: the Summary page shows test results first; scope and reason are in the job log (stderr line above) and in the outputs.
 echo "$scope"

@@ -3,6 +3,8 @@
 # (ci-lint.sh runs it too). Each row: expected scope | files separated by spaces ("" = empty list).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# The self-test runs inside the lint job: never let ci-scope.sh write its test rows to the real job output/summary.
+unset GITHUB_STEP_SUMMARY GITHUB_OUTPUT
 fail=0
 check() {
   local want="$1" files="$2" got
