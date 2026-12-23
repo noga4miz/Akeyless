@@ -21,3 +21,14 @@ Akeyless_Technical_Assignment*.pdf
 
 # Presentation decks: local only, numbered, never committed
 docs/presentations/*.pptx
+
+# Evidence screenshots used only by the presentation or the old README: kept on disk, not in git
+docs/evidence/allure-*.png
+docs/evidence/b7-*.png
+docs/evidence/cli-[1-4]-*.png
+docs/evidence/console-*.png
+docs/evidence/docker-ps-*.png
+docs/evidence/ci-actions-graph.png
+docs/evidence/ci-docs-automerge-workflow-run.png
+docs/evidence/ci-pipeline-graph-real-run.png
+docs/evidence/ci-run71-smoke-scope.png
