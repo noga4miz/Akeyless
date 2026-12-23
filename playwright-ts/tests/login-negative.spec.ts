@@ -35,7 +35,8 @@ test('B8-1.3 Login: Sign in with empty fields is refused', async ({ loginPage })
 
   await loginPage.openAccessKeyLogin();
   await loginPage.submitEmptyForm();
-  await loginPage.expectRequiredMessages(['Access ID', 'Access Key']);
+  // DEMO: wrong locator on purpose, do not merge (field name 'Access Keyy' does not exist, so the element is not found)
+  await loginPage.expectRequiredMessages(['Access ID', 'Access Keyy']);
   await loginPage.expectStillOnLoginPage();
 });
 
